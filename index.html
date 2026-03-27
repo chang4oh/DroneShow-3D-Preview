@@ -1,1182 +1,2654 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>DroneShow 3D Preview</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0;user-select:none}
-html,body{width:100%;height:100%;overflow:hidden;background:#1a1a1a;
-  color:#ccc;font-family:"Segoe UI",system-ui,sans-serif;font-size:12px}
-#app{display:flex;flex-direction:column;height:100vh}
-
-/* ── toolbar ── */
-#tb{height:28px;background:#2b2b2b;border-bottom:1px solid #0e0e0e;
-  display:flex;align-items:center;gap:2px;padding:0 8px;flex-shrink:0;flex-wrap:nowrap;overflow:hidden}
-.tb-sep{width:1px;height:16px;background:#444;margin:0 4px;flex-shrink:0}
-.t{background:none;border:none;color:#aaa;cursor:pointer;padding:2px 7px;
-  border-radius:3px;font-size:11px;white-space:nowrap;flex-shrink:0;transition:background .1s}
-.t:hover{background:#3a3a3a;color:#eee}
-.t.on{background:#1e4275;color:#7ab4f5;border:1px solid #2a5a9a}
-#tb-title{font-size:12px;font-weight:500;color:#ccc;margin-right:4px;flex-shrink:0}
-.spacer{flex:1;min-width:4px}
-.tb-stat{font-size:11px;color:#555;white-space:nowrap;flex-shrink:0}
-.tb-stat b{color:#888}
-
-/* ── main ── */
-#main{flex:1;display:flex;overflow:hidden;min-height:0}
-
-/* ── viewport ── */
-#vp{flex:1;position:relative;overflow:hidden}
-#vp:focus{outline:none}
-#c{display:block;width:100%;height:100%;cursor:crosshair}
-
-/* overlays */
-.ov{position:absolute;pointer-events:none}
-#ov-name{top:8px;left:10px;font-size:12px;color:rgba(230,230,230,.85);
-  text-shadow:0 1px 4px rgba(0,0,0,.95);pointer-events:none}
-#ov-sub{top:26px;left:10px;font-size:10px;color:rgba(150,150,150,.55);
-  font-variant-numeric:tabular-nums;pointer-events:none}
-#ov-gizmo{top:8px;right:8px;width:76px;height:76px;pointer-events:none}
-#gc{display:block}
-#ov-follow{top:8px;left:50%;transform:translateX(-50%);background:rgba(255,165,0,.15);
-  border:1px solid rgba(255,165,0,.5);border-radius:4px;padding:3px 12px;
-  font-size:11px;color:#ffb04a;pointer-events:none;display:none}
-#ov-hint{bottom:50px;right:8px;background:rgba(12,12,12,.92);
-  border:1px solid rgba(255,255,255,.07);border-radius:4px;
-  padding:7px 10px;font-size:10px;color:#666;line-height:1.85;pointer-events:all}
-#ov-hint b{color:#999}
-#ov-hint kbd{background:#222;border:1px solid #383838;border-radius:2px;
-  padding:0 4px;font-size:9px;color:#aaa;font-family:inherit}
-
-/* ── drop zone ── */
-#drop{position:absolute;inset:0;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:12px;background:#181818;
-  z-index:20;transition:background .15s}
-#drop.drag{background:#131c28}
-#drop h2{font-size:17px;font-weight:400;color:#6a9fd8}
-#drop p{color:#555;font-size:12px;text-align:center;line-height:1.8}
-.dbtn{background:#1a3555;border:1px solid #2d5f9a;border-radius:4px;
-  color:#6aabf5;padding:7px 22px;cursor:pointer;font-size:12px}
-.dbtn:hover{background:#1e4268}
-#fi{display:none}
-
-/* ── sidebar ── */
-#sb{width:222px;background:#242424;border-left:1px solid #0e0e0e;
-  display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
-.sec{border-bottom:1px solid #111}
-.sh{display:flex;align-items:center;gap:5px;padding:5px 8px;cursor:pointer;
-  background:#2b2b2b;font-size:11px;font-weight:500;color:#bbb;min-height:24px}
-.sh:hover{background:#303030}
-.sh .a{font-size:9px;color:#555;transition:transform .15s;margin-right:1px}
-.sh.c .a{transform:rotate(-90deg)}
-.sb-body{padding:8px 9px}
-.sb-body.h{display:none}
-.row{display:flex;align-items:center;gap:5px;margin-bottom:6px}
-.row:last-child{margin-bottom:0}
-.row label{width:74px;color:#999;font-size:11px;flex-shrink:0}
-.row input[type=range]{flex:1;height:3px;accent-color:#3a7bd5;cursor:pointer}
-.row .v{width:38px;text-align:right;color:#7ab4f5;font-size:10px;font-variant-numeric:tabular-nums}
-.row input[type=color]{width:36px;height:18px;border:1px solid #3a3a3a;
-  border-radius:3px;background:#2a2a2a;cursor:pointer;padding:1px}
-.row select{flex:1;background:#2a2a2a;border:1px solid #3a3a3a;color:#ccc;
-  border-radius:3px;padding:2px 4px;font-size:11px}
-.sg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}
-.sc{background:#1c1c1c;border-radius:3px;padding:4px 6px}
-.sl{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.4px}
-.sv{font-size:13px;font-weight:500;color:#7ab4f5;font-variant-numeric:tabular-nums}
-.sv.ok{color:#4a9e5c}.sv.w{color:#d4922a}.sv.bad{color:#c94040}
-.ng{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:4px}
-.nk{background:#2a2a2a;border:1px solid #363636;border-radius:3px;
-  padding:4px 2px;text-align:center;cursor:pointer;font-size:10px;color:#999;transition:background .1s}
-.nk:hover{background:#363636;color:#eee}
-.nk:active{background:#1a3555;border-color:#3a7bd5;color:#7ab4f5}
-.fi{display:flex;align-items:center;gap:5px;padding:3px 4px;border-radius:2px;cursor:pointer;font-size:10px}
-.fi:hover{background:#2c2c2c}
-.fi.sel{background:#1a3555}
-.fi.follow{background:#2a1800;border-left:2px solid #ff9a00}
-.fd{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.fn{color:#aaa;width:22px;flex-shrink:0}
-.fz{color:#555;margin-left:auto;font-variant-numeric:tabular-nums}
-.fspd{color:#4a9e5c;font-size:9px;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
-.divider{height:1px;background:#1e1e1e;margin:5px 0}
-
-/* ── timeline ── */
-#tl{background:#1c1c1c;border-top:1px solid #0e0e0e;flex-shrink:0;padding:4px 10px 5px}
-#tl-marks{height:6px;position:relative;margin-bottom:3px}
-.mk{position:absolute;top:0;width:1px;height:100%;background:#3a7bd5;opacity:.6}
-.mk-lbl{position:absolute;top:8px;font-size:8px;color:#3a7bd5;transform:translateX(-50%);pointer-events:none}
-#tl-row{display:flex;align-items:center;gap:6px}
-#pl{background:#2e2e2e;border:1px solid #3a3a3a;color:#ccc;cursor:pointer;
-  width:24px;height:22px;border-radius:3px;font-size:12px;display:flex;
-  align-items:center;justify-content:center;flex-shrink:0;transition:background .1s}
-#pl:hover{background:#3a3a3a}
-#pl.on{background:#1e4275;border-color:#3a7bd5;color:#7ab4f5}
-#lp{background:#2e2e2e;border:1px solid #3a3a3a;color:#666;cursor:pointer;
-  width:22px;height:22px;border-radius:3px;font-size:11px;display:flex;
-  align-items:center;justify-content:center;flex-shrink:0;transition:background .1s}
-#lp:hover{background:#3a3a3a;color:#ccc}
-#lp.on{background:#1e3a1e;border-color:#3a8a3a;color:#5ac85a}
-#sc{flex:1;height:4px;accent-color:#3a7bd5;cursor:pointer}
-.tt{font-size:11px;color:#666;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tt b{color:#999}
-.sb2{display:flex;gap:2px}
-.sp{background:#252525;border:1px solid #333;color:#777;border-radius:2px;
-  padding:2px 6px;cursor:pointer;font-size:10px;white-space:nowrap}
-.sp:hover{background:#333;color:#ccc}
-.sp.on{background:#1a3555;border-color:#3a7bd5;color:#7ab4f5}
-</style>
-</head>
-<body>
-<div id="app">
-
-<!-- toolbar -->
-<div id="tb">
-  <span id="tb-title">DroneShow 3D</span>
-  <div class="tb-sep"></div>
-  <button class="t" onclick="document.getElementById('fi').click()">Open…</button>
-  <input type="file" id="fi" accept=".csv,.json">
-  <button class="t" onclick="screenshot()" title="Save PNG">📷</button>
-  <div class="tb-sep"></div>
-  <button class="t on"  id="b-grid"   onclick="togO('grid',this)">Grid</button>
-  <button class="t on"  id="b-glow"   onclick="togO('glow',this)">Glow</button>
-  <button class="t on"  id="b-trail"  onclick="togO('trail',this)">Trail</button>
-  <button class="t on"  id="b-future" onclick="togO('future',this)">Future</button>
-  <button class="t"     id="b-ids"    onclick="togO('ids',this)">IDs</button>
-  <button class="t"     id="b-shadow" onclick="togO('shadow',this)">Shadow</button>
-  <button class="t"     id="b-warn"   onclick="togO('warnCirc',this)">⚠ Sep</button>
-  <div class="tb-sep"></div>
-  <button class="t on"  id="b-persp"  onclick="togPersp()">PERSP</button>
-  <div class="spacer"></div>
-  <span class="tb-stat" style="margin-right:6px">N:<b id="hN">—</b></span>
-  <span class="tb-stat" style="margin-right:6px">T:<b id="hD">—</b></span>
-  <span class="tb-stat">Sep:<b id="hSep">—</b></span>
-</div>
-
-<div id="main">
-
-<!-- viewport -->
-<div id="vp" tabindex="0">
-  <canvas id="c"></canvas>
-
-  <!-- drop zone -->
-  <div id="drop">
-    <h2>DroneShow 3D Preview</h2>
-    <p>Drop <b>preview.csv</b> or <b>show_skybrush.json</b><br>to visualise the drone show</p>
-    <button class="dbtn" onclick="document.getElementById('fi').click()">Open file…</button>
-    <p style="font-size:10px;color:#2d2d2d;margin-top:4px">from droneshow/exports/</p>
-  </div>
-
-  <div class="ov" id="ov-name">User Perspective</div>
-  <div class="ov" id="ov-sub"></div>
-  <div id="ov-follow" class="ov">● Following Drone <span id="follow-id">—</span></div>
-
-  <!-- axis gizmo -->
-  <div class="ov" id="ov-gizmo">
-    <canvas id="gc" width="76" height="76"></canvas>
-  </div>
-
-  <!-- hint -->
-  <div id="ov-hint" class="ov">
-    <b>Numpad</b><br>
-    <kbd>1</kbd> Front &nbsp;<kbd>Ctrl+1</kbd> Back<br>
-    <kbd>3</kbd> Right &nbsp;<kbd>Ctrl+3</kbd> Left<br>
-    <kbd>7</kbd> Top &nbsp;&nbsp;&nbsp;<kbd>Ctrl+7</kbd> Bottom<br>
-    <kbd>5</kbd> Ortho/Persp &nbsp;<kbd>0</kbd> Focus<br>
-    <kbd>4/6</kbd> Orbit L/R &nbsp;<kbd>8/2</kbd> U/D<br>
-    <kbd>+/−</kbd> Zoom<br>
-    <b>Mouse</b><br>
-    <kbd>MMB</kbd> Orbit &nbsp;<kbd>Shift+MMB</kbd> Pan<br>
-    <kbd>Alt+LMB</kbd> Orbit &nbsp;<kbd>Scroll</kbd> Zoom<br>
-    <kbd>RMB</kbd> Pan<br>
-    <b>Playback</b><br>
-    <kbd>Space</kbd> Play/Pause<br>
-    <kbd>←/→</kbd> Step &nbsp;<kbd>Shift+←/→</kbd> ×10<br>
-    <b>Fleet</b> — Click: select &nbsp;Dbl-click: follow
-  </div>
-</div>
-
-<!-- sidebar -->
-<div id="sb">
-
-  <div class="sec">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Background</div>
-    <div class="sb-body">
-      <div class="row">
-        <label>Preset</label>
-        <select id="bgp" onchange="applyBgPreset()">
-          <option value="night">Night sky</option>
-          <option value="dark">Pure dark</option>
-          <option value="dusk">Dusk</option>
-          <option value="studio">Studio</option>
-          <option value="day">Day</option>
-        </select>
-      </div>
-      <div class="row">
-        <label>Top colour</label>
-        <input type="color" id="bg0" value="#1a1a2e" oninput="redraw()">
-      </div>
-      <div class="row">
-        <label>Bot colour</label>
-        <input type="color" id="bg1" value="#0a0a10" oninput="redraw()">
-      </div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Viewport</div>
-    <div class="sb-body">
-      <div class="row"><label>Drone size</label>
-        <input type="range" id="dsz" min="1" max="24" value="6" oninput="rv(this,'vdsz');redraw()">
-        <span class="v" id="vdsz">6</span>
-      </div>
-      <div class="row"><label>Glow radius</label>
-        <input type="range" id="gsz" min="4" max="80" value="22" oninput="rv(this,'vgsz');redraw()">
-        <span class="v" id="vgsz">22</span>
-      </div>
-      <div class="row"><label>Trail steps</label>
-        <input type="range" id="tsz" min="0" max="400" value="80" oninput="rv(this,'vtsz');redraw()">
-        <span class="v" id="vtsz">80</span>
-      </div>
-      <div class="row"><label>Future steps</label>
-        <input type="range" id="fsz" min="5" max="400" value="80" oninput="rv(this,'vfsz');redraw()">
-        <span class="v" id="vfsz">80</span>
-      </div>
-      <div class="row"><label>FOV</label>
-        <input type="range" id="fov" min="20" max="120" value="55" oninput="rv(this,'vfov','°');redraw()">
-        <span class="v" id="vfov">55°</span>
-      </div>
-      <div class="row"><label>Near clip</label>
-        <input type="range" id="near" min="0.05" max="10" step="0.05" value="0.5" oninput="rv(this,'vnear');redraw()">
-        <span class="v" id="vnear">0.5</span>
-      </div>
-      <div class="row"><label>Sep radius</label>
-        <input type="range" id="wrad" min="1" max="10" step="0.5" value="2.5" oninput="rv(this,'vwrad');redraw()">
-        <span class="v" id="vwrad">2.5</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Camera</div>
-    <div class="sb-body">
-      <div class="ng">
-        <div class="nk" onclick="sv('front')"  title="Num 1">1 Front</div>
-        <div class="nk" onclick="sv('top')"    title="Num 7">7 Top</div>
-        <div class="nk" onclick="sv('right')"  title="Num 3">3 Right</div>
-        <div class="nk" onclick="sv('back')"   title="Ctrl+1">C1 Back</div>
-        <div class="nk" onclick="sv('bottom')" title="Ctrl+7">C7 Bot</div>
-        <div class="nk" onclick="sv('left')"   title="Ctrl+3">C3 Left</div>
-        <div class="nk" onclick="orb(-15,0)"   title="Num 4">4 ◀</div>
-        <div class="nk" onclick="focAll()"     title="Num 0">0 Focus</div>
-        <div class="nk" onclick="orb(15,0)"    title="Num 6">6 ▶</div>
-        <div class="nk" onclick="orb(0,15)"    title="Num 8">8 ▲</div>
-        <div class="nk" onclick="togPersp()"   title="Num 5">5 P/O</div>
-        <div class="nk" onclick="orb(0,-15)"   title="Num 2">2 ▼</div>
-        <div class="nk" onclick="zm(1.15)"     title="Num −">− Zoom</div>
-        <div class="nk" onclick="focAll()"     title="Num .">. Focus</div>
-        <div class="nk" onclick="zm(0.87)"     title="Num +">+ Zoom</div>
-      </div>
-      <div class="divider"></div>
-      <div class="nk" style="width:100%;margin-bottom:0" onclick="stopFollow()">Stop Follow (Esc)</div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Live stats</div>
-    <div class="sb-body">
-      <div class="sg">
-        <div class="sc"><div class="sl">Active</div><div class="sv" id="stA">—</div></div>
-        <div class="sc"><div class="sl">Min sep</div><div class="sv" id="stS">—</div></div>
-        <div class="sc"><div class="sl">Collisions</div><div class="sv" id="stC">—</div></div>
-        <div class="sc"><div class="sl">Frame</div><div class="sv" id="stF">—</div></div>
-      </div>
-      <div class="divider"></div>
-      <div style="font-size:10px;color:#555" id="sel-info">No drone selected</div>
-    </div>
-  </div>
-
-  <div class="sec" style="flex:1;min-height:0">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Fleet <span id="fcount" style="color:#444;font-weight:400;margin-left:4px"></span></div>
-    <div class="sb-body" id="flist" style="overflow-y:auto;max-height:260px;padding:4px"></div>
-  </div>
-
-  <div class="sec">
-    <div class="sh" onclick="tSec(this)"><span class="a">▾</span>Show info</div>
-    <div class="sb-body" id="show-info" style="font-size:10px;color:#666;line-height:1.9"></div>
-  </div>
-
-</div><!-- sidebar -->
-</div><!-- main -->
-
-<!-- timeline -->
-<div id="tl">
-  <div id="tl-marks"></div>
-  <div id="tl-row">
-    <button id="pl"  onclick="togPlay()">▶</button>
-    <button id="lp"  onclick="togLoop()" title="Loop">⟳</button>
-    <button class="nk" style="width:22px;height:22px;flex-shrink:0" onclick="seek(0)">⏮</button>
-    <input type="range" id="sc" min="0" max="1000" value="0" oninput="onSc(+this.value)">
-    <span class="tt"><b id="tC">0.00</b>/<span id="tE">0.0</span>s</span>
-    <span class="tt" style="color:#333;font-size:10px">fr<b id="tF" style="color:#555">0</b></span>
-    <div class="sb2">
-      <div class="sp" id="sp025" onclick="setSp(0.25,this)">¼×</div>
-      <div class="sp" id="sp05"  onclick="setSp(0.5,this)">½×</div>
-      <div class="sp on" id="sp1" onclick="setSp(1,this)">1×</div>
-      <div class="sp" id="sp2"  onclick="setSp(2,this)">2×</div>
-      <div class="sp" id="sp5"  onclick="setSp(5,this)">5×</div>
-    </div>
-  </div>
-</div>
-</div><!-- app -->
-
-<script>
-'use strict';
-// ══════════════════════════════════════════════════════
-//  DATA
-// ══════════════════════════════════════════════════════
-let drones=[], nS=0, tMax=0, fps=10;
-let curS=0;           // current integer step
-let curSf=0;          // FIX: float accumulator for sub-frame precision
-let playing=false, spd=1, rafId=null, lt=0, looping=true;
-let sel=-1;           // selected drone index (-1 = none)
-let followDrone=-1;   // drone index being followed (-1 = none)
-let dblTimer=null;    // for double-click detection in fleet list
-let sceneTimes=[];    // scene boundary times from data
-
-// ══════════════════════════════════════════════════════
-//  CAMERA
-// ══════════════════════════════════════════════════════
-const cam={
-  az:225, el:30, dist:120,
-  px:0, py:0, pz:15,
-  persp:true, name:'User Perspective',
-  _az:225,_el:30,_dist:120,_px:0,_py:0,_pz:15, anim:false
-};
-const DR=Math.PI/180;
-
-const CV=document.getElementById('c'), CTX=CV.getContext('2d');
-const GC=document.getElementById('gc'), GX=GC.getContext('2d');
-let W=0, H=0;
-
-const O={grid:true,glow:true,trail:true,future:true,ids:false,shadow:false,warnCirc:false};
-
-// ══════════════════════════════════════════════════════
-//  PROJECTION
-// ══════════════════════════════════════════════════════
-function buildView(){
-  const az=cam.az*DR, el=cam.el*DR;
-  const cEl=Math.cos(el),sEl=Math.sin(el),sAz=Math.sin(az),cAz=Math.cos(az);
-  const cpx=cam.px+cam.dist*cEl*sAz;
-  const cpy=cam.py+cam.dist*cEl*cAz;
-  const cpz=cam.pz+cam.dist*sEl;
-  let fx=cam.px-cpx, fy=cam.py-cpy, fz=cam.pz-cpz;
-  const fl=Math.sqrt(fx*fx+fy*fy+fz*fz)||1;
-  fx/=fl; fy/=fl; fz/=fl;
-  let wux=0,wuy=0,wuz=1;
-  let rx=fy*wuz-fz*wuy, ry=fz*wux-fx*wuz, rz=fx*wuy-fy*wux;
-  let rl=Math.sqrt(rx*rx+ry*ry+rz*rz);
-  if(rl<1e-4){wux=1;wuy=0;wuz=0;rx=fy*wuz-fz*wuy;ry=fz*wux-fx*wuz;rz=fx*wuy-fy*wux;rl=Math.sqrt(rx*rx+ry*ry+rz*rz);}
-  rx/=rl;ry/=rl;rz/=rl;
-  const ux=ry*fz-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy-ry*fx;
-  return{cpx,cpy,cpz,fx,fy,fz,rx,ry,rz,ux,uy,uz};
-}
-
-function project(wx,wy,wz){
-  const m=buildView();
-  const dx=wx-m.cpx, dy=wy-m.cpy, dz=wz-m.cpz;
-  const cx=dx*m.rx+dy*m.ry+dz*m.rz;
-  const cy=dx*m.ux+dy*m.uy+dz*m.uz;
-  const cz=dx*m.fx+dy*m.fy+dz*m.fz;
-  const near=parseFloat(document.getElementById('near').value)||0.5;
-  if(cz<near) return null;
-  let sx,sy,sc;
-  if(cam.persp){
-    const fov=(parseFloat(document.getElementById('fov').value)||55)*DR;
-    const f=1/Math.tan(fov*0.5);
-    sc=f*(H*0.5)/cz;
-    sx=W*0.5+cx*sc; sy=H*0.5-cy*sc;
-  } else {
-    const oh=cam.dist*0.55;
-    sc=(H*0.5)/Math.max(oh,0.01);
-    sx=W*0.5+cx*sc; sy=H*0.5-cy*sc;
-  }
-  return{sx,sy,depth:cz,sc};
-}
-
-// ══════════════════════════════════════════════════════
-//  SMOOTH CAMERA
-// ══════════════════════════════════════════════════════
-function camTo(o){
-  if(o.az   !==undefined) cam._az=o.az;
-  if(o.el   !==undefined) cam._el=Math.max(-89,Math.min(89,o.el));
-  if(o.dist !==undefined) cam._dist=Math.max(0.5,o.dist);
-  if(o.px   !==undefined) cam._px=o.px;
-  if(o.py   !==undefined) cam._py=o.py;
-  if(o.pz   !==undefined) cam._pz=o.pz;
-  if(o.name) cam.name=o.name;
-  if(!cam.anim){cam.anim=true;requestAnimationFrame(camSmooth);}
-}
-function camSmooth(){
-  const A=0.16, E=0.008;
-  let any=false;
-  ['az','el','dist','px','py','pz'].forEach(k=>{
-    const d=cam['_'+k]-cam[k];
-    if(Math.abs(d)>E){cam[k]+=d*A;any=true;}
-    else cam[k]=cam['_'+k];
-  });
-  redraw();
-  if(any) requestAnimationFrame(camSmooth);
-  else cam.anim=false;
-}
-
-// ══════════════════════════════════════════════════════
-//  NAMED VIEWS
-// ══════════════════════════════════════════════════════
-const VIEWS={
-  front: {az:90,  el:0,    name:'Front'},
-  back:  {az:270, el:0,    name:'Back'},
-  right: {az:0,   el:0,    name:'Right'},
-  left:  {az:180, el:0,    name:'Left'},
-  top:   {az:90,  el:89.4, name:'Top'},
-  bottom:{az:90,  el:-89.4,name:'Bottom'},
-};
-function sv(k){
-  const v=VIEWS[k]; if(!v) return;
-  cam.persp=false;
-  const b=document.getElementById('b-persp');
-  b.textContent='ORTHO'; b.classList.remove('on');
-  camTo({...v, name:v.name+' Orthographic'});
-  updLabel();
-}
-function orb(daz,del){
-  cam._az=cam.az+daz; cam._el=Math.max(-89,Math.min(89,cam.el+del));
-  cam.name='User'; stopFollow();
-  if(!cam.anim){cam.anim=true;requestAnimationFrame(camSmooth);}
-  updLabel();
-}
-function zm(f){
-  cam._dist=Math.max(0.5,Math.min(2000,cam.dist*f));
-  if(!cam.anim){cam.anim=true;requestAnimationFrame(camSmooth);}
-}
-function togPersp(){
-  cam.persp=!cam.persp;
-  const b=document.getElementById('b-persp');
-  b.textContent=cam.persp?'PERSP':'ORTHO';
-  b.classList.toggle('on',cam.persp);
-  updLabel(); redraw();
-}
-function updLabel(){
-  const mode=cam.persp?' Perspective':' Orthographic';
-  const base=cam.name.replace(' Perspective','').replace(' Orthographic','');
-  document.getElementById('ov-name').textContent=base+mode;
-}
-
-// ══════════════════════════════════════════════════════
-//  FOCUS ALL / FOCUS DRONE
-// ══════════════════════════════════════════════════════
-function focAll(){
-  if(!drones.length) return;
-  const s=Math.min(curS,nS-1);
-  let xs=[],ys=[],zs=[];
-  drones.forEach(d=>{
-    const w=d.traj[s]; if(!w||(w.r===0&&w.g===0&&w.b===0)) return;
-    xs.push(w.x);ys.push(w.y);zs.push(w.z);
-  });
-  if(!xs.length){drones.forEach(d=>d.traj.forEach(w=>{xs.push(w.x);ys.push(w.y);zs.push(w.z);}));}
-  if(!xs.length) return;
-  const cx=(Math.min(...xs)+Math.max(...xs))*.5;
-  const cy=(Math.min(...ys)+Math.max(...ys))*.5;
-  const cz=(Math.min(...zs)+Math.max(...zs))*.5;
-  let r=0;
-  xs.forEach((_,i)=>r=Math.max(r,Math.sqrt((xs[i]-cx)**2+(ys[i]-cy)**2+(zs[i]-cz)**2)));
-  r=Math.max(r,5);
-  const fov=(parseFloat(document.getElementById('fov').value)||55)*DR;
-  const dist=r/Math.sin(fov*.5)*1.35;
-  cam.name='User'; stopFollow();
-  camTo({px:cx,py:cy,pz:cz,dist}); updLabel();
-}
-
-function focDrone(di){
-  sel=di;
-  const s=Math.min(curS,nS-1);
-  const w=drones[di]?.traj[s]; if(!w) return;
-  cam.name='User';
-  camTo({px:w.x,py:w.y,pz:w.z,dist:30});
-  updLabel();
-  buildFleet(); redraw();
-}
-
-// ══════════════════════════════════════════════════════
-//  FOLLOW DRONE
-// ══════════════════════════════════════════════════════
-function startFollow(di){
-  followDrone=di; sel=di;
-  document.getElementById('ov-follow').style.display='block';
-  document.getElementById('follow-id').textContent=drones[di]?.id??di;
-  buildFleet(); redraw();
-}
-function stopFollow(){
-  if(followDrone<0) return;
-  followDrone=-1;
-  document.getElementById('ov-follow').style.display='none';
-  buildFleet(); redraw();
-}
-function applyFollow(){
-  if(followDrone<0||!drones[followDrone]) return;
-  const s=Math.min(curS,nS-1);
-  const w=drones[followDrone].traj[s]; if(!w) return;
-  cam.px=cam._px=w.x; cam.py=cam._py=w.y; cam.pz=cam._pz=w.z;
-}
-
-// ══════════════════════════════════════════════════════
-//  RENDER
-// ══════════════════════════════════════════════════════
-function redraw(){
-  W=CV.width=CV.offsetWidth; H=CV.height=CV.offsetHeight;
-  if(!W||!H) return;
-
-  // If following, keep pivot on that drone
-  if(followDrone>=0) applyFollow();
-
-  // Background
-  const g=CTX.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,document.getElementById('bg0').value);
-  g.addColorStop(1,document.getElementById('bg1').value);
-  CTX.fillStyle=g; CTX.fillRect(0,0,W,H);
-
-  if(!drones.length){drawGizmo();return;}
-
-  const step=Math.min(curS,nS-1);
-  const tLen=+document.getElementById('tsz').value;
-  const fLen=+document.getElementById('fsz').value;
-  const dSz =+document.getElementById('dsz').value;
-  const gR  =+document.getElementById('gsz').value;
-  const wRad=+document.getElementById('wrad').value;
-
-  if(O.grid) drawGrid();
-
-  // Collect active drones, depth sort
-  const items=[];
-  drones.forEach((d,di)=>{
-    const w=d.traj[step]; if(!w||(w.r===0&&w.g===0&&w.b===0)) return;
-    const p=project(w.x,w.y,w.z); if(!p) return;
-    items.push({d,di,w,p});
-  });
-  items.sort((a,b)=>b.p.depth-a.p.depth);
-
-  // ── Past trails ──────────────────────────────────
-  if(O.trail&&tLen>0){
-    drones.forEach(d=>{
-      const from=Math.max(0,step-tLen);
-      let pp=null;
-      for(let s=from;s<=step;s++){
-        const w=d.traj[s];
-        if(!w||(w.r===0&&w.g===0&&w.b===0)){pp=null;continue;}
-        const p=project(w.x,w.y,w.z);
-        if(p&&pp){
-          const age=(s-from)/Math.max(tLen,1);
-          CTX.beginPath(); CTX.moveTo(pp.sx,pp.sy); CTX.lineTo(p.sx,p.sy);
-          CTX.strokeStyle=`rgba(${w.r},${w.g},${w.b},${(age*0.38).toFixed(2)})`;
-          CTX.lineWidth=Math.max(0.5,age*1.8); CTX.stroke();
-        }
-        pp=p;
-      }
-    });
-  }
-
-  // ── Future trajectory (dashed + ghost) ───────────
-  if(O.future&&fLen>0){
-    CTX.save(); CTX.setLineDash([4,6]);
-    drones.forEach(d=>{
-      const to=Math.min(nS-1,step+fLen);
-      let pp=null;
-      for(let s=step;s<=to;s++){
-        const w=d.traj[s];
-        if(!w||(w.r===0&&w.g===0&&w.b===0)){pp=null;continue;}
-        const p=project(w.x,w.y,w.z);
-        if(p&&pp){
-          const fade=1-(s-step)/Math.max(fLen,1);
-          CTX.beginPath(); CTX.moveTo(pp.sx,pp.sy); CTX.lineTo(p.sx,p.sy);
-          CTX.strokeStyle=`rgba(${w.r},${w.g},${w.b},${(fade*0.25).toFixed(2)})`;
-          CTX.lineWidth=0.9; CTX.stroke();
-        }
-        pp=p;
-      }
-      // Ghost at future endpoint
-      const wE=d.traj[Math.min(nS-1,step+fLen)];
-      if(wE&&!(wE.r===0&&wE.g===0&&wE.b===0)){
-        const pE=project(wE.x,wE.y,wE.z);
-        if(pE){
-          CTX.beginPath(); CTX.arc(pE.sx,pE.sy,Math.max(1.5,dSz*.75),0,Math.PI*2);
-          CTX.fillStyle=`rgba(${wE.r},${wE.g},${wE.b},0.2)`; CTX.fill();
-        }
-      }
-    });
-    CTX.restore();
-  }
-
-  // ── Ground shadows ────────────────────────────────
-  if(O.shadow){
-    items.forEach(({w,p})=>{
-      if(Math.abs(w.z)<0.3) return;
-      const gp=project(w.x,w.y,0); if(!gp) return;
-      CTX.setLineDash([2,4]);
-      CTX.beginPath(); CTX.moveTo(p.sx,p.sy); CTX.lineTo(gp.sx,gp.sy);
-      CTX.strokeStyle=`rgba(${w.r},${w.g},${w.b},0.12)`;
-      CTX.lineWidth=0.7; CTX.stroke(); CTX.setLineDash([]);
-      CTX.beginPath(); CTX.arc(gp.sx,gp.sy,2.2,0,Math.PI*2);
-      CTX.fillStyle=`rgba(${w.r},${w.g},${w.b},0.18)`; CTX.fill();
-    });
-  }
-
-  // ── Separation warning circles ─────────────────────
-  if(O.warnCirc){
-    for(let i=0;i<items.length;i++){
-      for(let j=i+1;j<items.length;j++){
-        const a=items[i].w, b=items[j].w;
-        const dist=Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2);
-        if(dist<wRad){
-          const pa=items[i].p, pb=items[j].p;
-          const alpha=Math.max(0,1-dist/wRad)*0.7;
-          CTX.beginPath(); CTX.moveTo(pa.sx,pa.sy); CTX.lineTo(pb.sx,pb.sy);
-          CTX.strokeStyle=`rgba(255,60,60,${alpha.toFixed(2)})`; CTX.lineWidth=1.5; CTX.stroke();
-          // Warning circle on closer drone
-          const p=pa; const r=(wRad-dist)/wRad*20+6;
-          CTX.beginPath(); CTX.arc(p.sx,p.sy,r,0,Math.PI*2);
-          CTX.strokeStyle=`rgba(255,80,80,${(alpha*.5).toFixed(2)})`; CTX.lineWidth=1; CTX.stroke();
-        }
-      }
-    }
-  }
-
-  // ── Drones (depth sorted back→front) ─────────────
-  items.forEach(({d,di,w,p})=>{
-    const{r,g,b}=w;
-    const isSel=(di===sel);
-    const isFollow=(di===followDrone);
-    const psc=cam.persp?Math.min(Math.max(p.sc,0.3),8):1;
-    const sz=Math.max(2,dSz*psc);
-
-    if(O.glow){
-      const gr=CTX.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,gR);
-      gr.addColorStop(0,`rgba(${r},${g},${b},0.65)`);
-      gr.addColorStop(0.3,`rgba(${r},${g},${b},0.18)`);
-      gr.addColorStop(1,`rgba(${r},${g},${b},0)`);
-      CTX.beginPath(); CTX.arc(p.sx,p.sy,gR,0,Math.PI*2);
-      CTX.fillStyle=gr; CTX.fill();
-    }
-
-    // Follow ring (orange)
-    if(isFollow){
-      CTX.beginPath(); CTX.arc(p.sx,p.sy,sz+8,0,Math.PI*2);
-      CTX.strokeStyle='rgba(255,154,0,.9)'; CTX.lineWidth=2; CTX.stroke();
-    }
-    // Selection ring (yellow)
-    if(isSel&&!isFollow){
-      CTX.beginPath(); CTX.arc(p.sx,p.sy,sz+5,0,Math.PI*2);
-      CTX.strokeStyle='rgba(255,210,50,.85)'; CTX.lineWidth=1.8; CTX.stroke();
-    }
-
-    CTX.beginPath(); CTX.arc(p.sx,p.sy,sz,0,Math.PI*2);
-    CTX.fillStyle=`rgb(${r},${g},${b})`; CTX.fill();
-    CTX.strokeStyle='rgba(255,255,255,.2)'; CTX.lineWidth=0.7; CTX.stroke();
-    CTX.beginPath(); CTX.arc(p.sx-sz*.28,p.sy-sz*.28,sz*.3,0,Math.PI*2);
-    CTX.fillStyle='rgba(255,255,255,.3)'; CTX.fill();
-
-    if(O.ids){
-      CTX.fillStyle=isSel?'#fcc':'rgba(220,220,220,.7)';
-      CTX.font=`${Math.max(9,sz+2)}px system-ui`;
-      CTX.textAlign='left'; CTX.textBaseline='middle';
-      CTX.fillText(di,p.sx+sz+3,p.sy);
-    }
-    if(isSel||isFollow){
-      const spd3d=getSpeed(di,step);
-      CTX.fillStyle=isFollow?'rgba(255,154,0,.9)':'rgba(255,210,50,.9)';
-      CTX.font='10px system-ui'; CTX.textAlign='left'; CTX.textBaseline='bottom';
-      CTX.fillText(`z ${w.z.toFixed(1)}m  ${spd3d.toFixed(1)}m/s`,p.sx+sz+3,p.sy-1);
-    }
-  });
-
-  updateStats(items,step);
-  document.getElementById('ov-sub').textContent=
-    `Az ${cam.az.toFixed(1)}°  El ${cam.el.toFixed(1)}°  D ${cam.dist.toFixed(1)}m`;
-  drawGizmo();
-}
-
-function getSpeed(di,step){
-  const d=drones[di]; if(!d||step<1) return 0;
-  const a=d.traj[step-1],b=d.traj[step]; if(!a||!b) return 0;
-  const dt=b.t-a.t; if(dt<0.001) return 0;
-  return Math.sqrt((b.x-a.x)**2+(b.y-a.y)**2+(b.z-a.z)**2)/dt;
-}
-
-// ══════════════════════════════════════════════════════
-//  GRID + GIZMO
-// ══════════════════════════════════════════════════════
-function drawGrid(){
-  const STEP=10,CNT=8;
-  CTX.lineWidth=0.6;
-  for(let i=-CNT;i<=CNT;i++){
-    CTX.strokeStyle=i===0?'rgba(255,255,255,.14)':'rgba(255,255,255,.032)';
-    const a=project(-CNT*STEP,i*STEP,0),b=project(CNT*STEP,i*STEP,0);
-    if(a&&b){CTX.beginPath();CTX.moveTo(a.sx,a.sy);CTX.lineTo(b.sx,b.sy);CTX.stroke();}
-    const c=project(i*STEP,-CNT*STEP,0),dd=project(i*STEP,CNT*STEP,0);
-    if(c&&dd){CTX.beginPath();CTX.moveTo(c.sx,c.sy);CTX.lineTo(dd.sx,dd.sy);CTX.stroke();}
-  }
-  const o=project(0,0,0); if(!o) return;
-  [[6,0,0,'#d44','X'],[0,6,0,'#4b4','Y'],[0,0,6,'#46c','Z']].forEach(([x,y,z,col,l])=>{
-    const p=project(x,y,z); if(!p) return;
-    CTX.beginPath(); CTX.moveTo(o.sx,o.sy); CTX.lineTo(p.sx,p.sy);
-    CTX.strokeStyle=col; CTX.lineWidth=1.5; CTX.stroke();
-    CTX.fillStyle=col; CTX.font='bold 10px system-ui';
-    CTX.textAlign='center'; CTX.textBaseline='middle';
-    CTX.fillText(l,p.sx+(p.sx-o.sx)*.18,p.sy+(p.sy-o.sy)*.18);
-  });
-}
-
-function drawGizmo(){
-  const S=76,CX=38,CY=38,R=27;
-  GX.clearRect(0,0,S,S);
-  GX.beginPath(); GX.arc(CX,CY,R+4,0,Math.PI*2);
-  GX.fillStyle='rgba(18,18,18,.82)'; GX.fill();
-  GX.strokeStyle='rgba(65,65,65,.5)'; GX.lineWidth=1; GX.stroke();
-  const az=cam.az*DR,el=cam.el*DR;
-  const cEl=Math.cos(el),sEl=Math.sin(el),sAz=Math.sin(az),cAz=Math.cos(az);
-  const axes=[{v:[1,0,0],p:'#d44',n:'rgba(160,50,50,.4)',l:'X'},
-              {v:[0,1,0],p:'#4b4',n:'rgba(50,160,50,.4)',l:'Y'},
-              {v:[0,0,1],p:'#46c',n:'rgba(50,60,180,.4)',l:'Z'}];
-  const p2=([wx,wy,wz])=>{
-    const sx=CX+R*(wx*cAz-wy*sAz);
-    const sy=CY-R*(-wx*sEl*sAz-wy*sEl*cAz+wz*cEl);
-    const depth=wx*cEl*sAz+wy*cEl*cAz+wz*sEl;
-    return{sx,sy,depth};
-  };
-  const all=[];
-  axes.forEach(a=>{
-    const p=p2(a.v),n=p2(a.v.map(x=>-x));
-    const fwd=p.depth>0;
-    all.push({sx:p.sx,sy:p.sy,col:fwd?a.p:a.n,w:fwd?2.5:1.5,l:fwd?a.l:'',depth:p.depth});
-    all.push({sx:n.sx,sy:n.sy,col:fwd?a.n:a.p,w:fwd?1.5:2.5,l:'',depth:n.depth});
-  });
-  all.sort((a,b)=>a.depth-b.depth);
-  all.forEach(a=>{
-    GX.beginPath(); GX.moveTo(CX,CY); GX.lineTo(a.sx,a.sy);
-    GX.strokeStyle=a.col; GX.lineWidth=a.w; GX.stroke();
-    if(a.l){
-      GX.fillStyle=a.col; GX.font='bold 10px system-ui';
-      GX.textAlign='center'; GX.textBaseline='middle';
-      GX.fillText(a.l,a.sx+(a.sx-CX)*.22,a.sy+(a.sy-CY)*.22);
-    }
-  });
-}
-
-// ══════════════════════════════════════════════════════
-//  STATS
-// ══════════════════════════════════════════════════════
-function updateStats(items,step){
-  document.getElementById('stA').textContent=`${items.length}/${drones.length}`;
-  document.getElementById('stF').textContent=step;
-  let minSep=999,colls=0;
-  const wRad=+document.getElementById('wrad').value;
-  for(let i=0;i<items.length;i++)
-    for(let j=i+1;j<items.length;j++){
-      const a=items[i].w,b=items[j].w;
-      const d=Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2);
-      if(d<minSep)minSep=d;
-      if(d<wRad)colls++;
-    }
-  const se=document.getElementById('stS');
-  if(items.length>=2){
-    se.textContent=minSep.toFixed(2)+'m';
-    se.className='sv'+(minSep<2?' bad':minSep<4?' w':' ok');
-    document.getElementById('hSep').textContent=minSep.toFixed(2)+'m';
-  } else se.textContent='—';
-  document.getElementById('stC').textContent=colls;
-  document.getElementById('stC').className='sv'+(colls>0?' bad':' ok');
-
-  const w0=drones[0]?.traj[step];
-  const t=w0?.t||0;
-  document.getElementById('tC').textContent=t.toFixed(2);
-  document.getElementById('tF').textContent=step;
-  document.getElementById('sc').value=(step/Math.max(nS-1,1))*1000;
-
-  // Selected drone info
-  if(sel>=0&&drones[sel]){
-    const ws=drones[sel].traj[step];
-    if(ws){
-      const spd3d=getSpeed(sel,step);
-      document.getElementById('sel-info').innerHTML=
-        `Drone <b style="color:#aaa">${drones[sel].id}</b><br>` +
-        `x ${ws.x.toFixed(2)}  y ${ws.y.toFixed(2)}  z ${ws.z.toFixed(2)}<br>` +
-        `Speed: <b style="color:#7ab4f5">${spd3d.toFixed(2)} m/s</b>` +
-        (followDrone===sel?' &nbsp;<span style="color:#ff9a00">● FOLLOW</span>':'');
-    }
-  } else {
-    document.getElementById('sel-info').textContent='No drone selected';
-  }
-}
-
-// ══════════════════════════════════════════════════════
-//  MOUSE INPUT
-// ══════════════════════════════════════════════════════
-const VP=document.getElementById('vp');
-// Store start positions for total-displacement pan
-let ms={btn:-1,sx:0,sy:0,sAz:0,sEl:0,sPx:0,sPy:0,sPz:0,moved:false};
-
-VP.addEventListener('mousedown',e=>{
-  ms.btn=e.button; ms.sx=e.clientX; ms.sy=e.clientY;
-  ms.sAz=cam.az; ms.sEl=cam.el;
-  ms.sPx=cam.px; ms.sPy=cam.py; ms.sPz=cam.pz;
-  ms.moved=false;
-  if(e.button===1) e.preventDefault();
-  VP.focus();
-});
-
-window.addEventListener('mousemove',e=>{
-  if(ms.btn<0) return;
-  // Use TOTAL displacement from mousedown for stability (not incremental delta)
-  const totalDx=e.clientX-ms.sx;
-  const totalDy=e.clientY-ms.sy;
-  if(Math.abs(totalDx)>2||Math.abs(totalDy)>2) ms.moved=true;
-
-  const isMMB=ms.btn===1||(e.buttons&4);
-  // FIX: RMB (button 2) also pans, like Maya/Blender
-  const isPan=(isMMB&&e.shiftKey)||(ms.btn===2);
-  const isOrbit=(isMMB&&!e.shiftKey)||(ms.btn===0&&e.altKey);
-
-  if(isOrbit&&!isPan){
-    // Orbit: use total displacement from start (very stable)
-    cam.az=(ms.sAz+totalDx*0.45+3600)%360;
-    cam.el=Math.max(-89,Math.min(89,ms.sEl-totalDy*0.3));
-    cam._az=cam.az; cam._el=cam.el;
-    cam.name='User'; stopFollow(); updLabel(); redraw();
-  } else if(isPan){
-    // FIX: Pan uses total displacement from mousedown start position
-    // Camera right and up vectors from current (live) azimuth/elevation
-    const az=cam.az*DR, el=cam.el*DR;
-    const cEl=Math.cos(el),sEl=Math.sin(el),sAz=Math.sin(az),cAz=Math.cos(az);
-    const rx=cAz,   ry=-sAz;                       // world right
-    const ux=-sEl*sAz, uy=-sEl*cAz, uz=cEl;        // world up
-    // FIX: scale by current dist and canvas size for consistent feel
-    const ps=cam.dist/(Math.max(H,1)*(cam.persp?1.1:0.6));
-    // FIX: Apply total displacement to STARTING pivot position
-    cam.px=ms.sPx-(totalDx*rx-totalDy*ux)*ps;
-    cam.py=ms.sPy-(totalDx*ry-totalDy*uy)*ps;
-    cam.pz=ms.sPz-(totalDy*uz)*ps;
-    cam._px=cam.px; cam._py=cam.py; cam._pz=cam.pz;
-    cam.name='User'; updLabel(); redraw();
-  }
-});
-
-window.addEventListener('mouseup',()=>{ ms.btn=-1; });
-VP.addEventListener('contextmenu',e=>e.preventDefault());
-
-VP.addEventListener('wheel',e=>{
-  e.preventDefault();
-  cam.dist=Math.max(0.5,Math.min(2000,cam.dist*(e.deltaY>0?1.12:0.89)));
-  cam._dist=cam.dist; redraw();
-},{passive:false});
-
-// Viewport click to select drone
-VP.addEventListener('click',e=>{
-  if(ms.moved) return;
-  const s=Math.min(curS,nS-1), THR=18*18;
-  let best=-1, bestD=THR;
-  drones.forEach((d,di)=>{
-    const w=d.traj[s]; if(!w||(w.r===0&&w.g===0&&w.b===0)) return;
-    const p=project(w.x,w.y,w.z); if(!p) return;
-    const dd=(p.sx-e.offsetX)**2+(p.sy-e.offsetY)**2;
-    if(dd<bestD){bestD=dd;best=di;}
-  });
-  if(best>=0){
-    sel=best; buildFleet(); redraw();
-  } else {
-    sel=-1; buildFleet(); redraw();
-  }
-});
-
-// ══════════════════════════════════════════════════════
-//  KEYBOARD
-// ══════════════════════════════════════════════════════
-document.addEventListener('keydown',e=>{
-  const tag=e.target.tagName.toLowerCase();
-  if(tag==='input'||tag==='select') return;
-  const ctrl=e.ctrlKey||e.metaKey;
-  switch(e.code){
-    case 'Numpad1': sv(ctrl?'back':'front');   e.preventDefault();break;
-    case 'Numpad3': sv(ctrl?'left':'right');   e.preventDefault();break;
-    case 'Numpad7': sv(ctrl?'bottom':'top');   e.preventDefault();break;
-    case 'Numpad9': sv('back');                e.preventDefault();break;
-    case 'Numpad5': togPersp();                e.preventDefault();break;
-    case 'Numpad0': focAll();                  e.preventDefault();break;
-    case 'NumpadDecimal':case 'Period': focAll();e.preventDefault();break;
-    case 'Numpad4': orb(-15,0);               e.preventDefault();break;
-    case 'Numpad6': orb(15,0);                e.preventDefault();break;
-    case 'Numpad8': orb(0,15);                e.preventDefault();break;
-    case 'Numpad2': orb(0,-15);               e.preventDefault();break;
-    case 'NumpadAdd':case 'Equal':  zm(0.87); e.preventDefault();break;
-    case 'NumpadSubtract':case 'Minus': zm(1.15);e.preventDefault();break;
-    case 'Space': togPlay();                   e.preventDefault();break;
-    case 'ArrowRight': seek(curS+(e.shiftKey?10:1));e.preventDefault();break;
-    case 'ArrowLeft':  seek(curS-(e.shiftKey?10:1));e.preventDefault();break;
-    case 'Home': seek(0);                      e.preventDefault();break;
-    case 'End':  seek(nS-1);                   e.preventDefault();break;
-    case 'KeyF': focAll();                     e.preventDefault();break;
-    case 'KeyL': togLoop();                    e.preventDefault();break;
-    case 'Escape': stopFollow(); sel=-1; buildFleet(); redraw(); break;
-  }
-});
-
-// ══════════════════════════════════════════════════════
-//  PLAYBACK  — FIX: float accumulator, correct fps
-// ══════════════════════════════════════════════════════
-function togPlay(){
-  playing=!playing;
-  const b=document.getElementById('pl');
-  b.textContent=playing?'⏸':'▶'; b.classList.toggle('on',playing);
-  if(playing){lt=performance.now();curSf=curS;rafStep();}
-  else if(rafId){cancelAnimationFrame(rafId);rafId=null;}
-}
-
-function rafStep(){
-  rafId=requestAnimationFrame(now=>{
-    if(!playing)return;
-    const elapsed=(now-lt)/1000; lt=now;
-    // FIX: accumulate as float, only set curS when integer changes
-    curSf+=elapsed*fps*spd;
-    if(curSf>=nS){
-      if(looping){curSf=curSf%nS;}
-      else{curSf=nS-1;curS=nS-1;togPlay();redraw();return;}
-    }
-    curS=Math.floor(curSf);
-    redraw(); rafStep();
-  });
-}
-
-function seek(n){
-  curS=Math.max(0,Math.min(nS-1,n));
-  curSf=curS;
-  redraw();
-}
-function onSc(v){
-  curS=Math.round((v/1000)*(nS-1));
-  curSf=curS;
-  redraw();
-}
-
-function togLoop(){
-  looping=!looping;
-  const b=document.getElementById('lp');
-  b.classList.toggle('on',looping);
-  b.title=looping?'Loop ON':'Loop OFF';
-}
-
-// FIX: speed buttons reference their own element directly
-function setSp(s,el){
-  spd=s;
-  ['sp025','sp05','sp1','sp2','sp5'].forEach(id=>document.getElementById(id).classList.remove('on'));
-  el.classList.add('on');
-}
-
-// ══════════════════════════════════════════════════════
-//  FLEET LIST  — single click = select, dbl click = follow
-// ══════════════════════════════════════════════════════
-function buildFleet(){
-  const el=document.getElementById('flist'); el.innerHTML='';
-  const s=Math.min(curS,nS-1);
-  document.getElementById('fcount').textContent=drones.length;
-  drones.slice(0,100).forEach((d,di)=>{
-    const w=d.traj[Math.min(s,d.traj.length-1)];
-    const r=w?.r||0,g=w?.g||0,b=w?.b||0;
-    const off=!w||(r===0&&g===0&&b===0);
-    const isFollow=di===followDrone;
-    const isSel=di===sel;
-    const item=document.createElement('div');
-    item.className='fi'+(isSel?' sel':'')+(isFollow?' follow':'');
-    const spd3d=!off?getSpeed(di,s):0;
-    item.innerHTML=
-      `<div class="fd" style="background:${off?'#2a2a2a':`rgb(${r},${g},${b})`};border:1px solid rgba(255,255,255,.1)"></div>`+
-      `<span class="fn" style="color:${off?'#3a3a3a':'#aaa'}">${d.id}</span>`+
-      `<span class="fspd">${!off&&spd3d>0.1?spd3d.toFixed(1):''}</span>`+
-      `<span class="fz">${w&&!off?w.z.toFixed(1)+'m':''}</span>`+
-      (isFollow?`<span style="color:#ff9a00;font-size:9px;margin-left:2px">●</span>`:'');
-    // SINGLE click: select only, no zoom
-    // DOUBLE click: follow drone
-    item.addEventListener('click',()=>{
-      if(dblTimer&&dblTimer.di===di){
-        // Double click detected — start following
-        clearTimeout(dblTimer.t);
-        dblTimer=null;
-        startFollow(di);
-      } else {
-        dblTimer={di, t:setTimeout(()=>{
-          dblTimer=null;
-          // Single click: select, no camera move
-          sel=di===sel?-1:di;
-          buildFleet(); redraw();
-        },280)};
-      }
-    });
-    el.appendChild(item);
-  });
-  if(drones.length>100){
-    const r=document.createElement('div');
-    r.style.cssText='font-size:10px;color:#333;padding:3px 4px';
-    r.textContent=`+${drones.length-100} more`; el.appendChild(r);
-  }
-}
-
-// ══════════════════════════════════════════════════════
-//  SCREENSHOT
-// ══════════════════════════════════════════════════════
-function screenshot(){
-  redraw();
-  const link=document.createElement('a');
-  link.download=`droneshow_frame_${curS}.png`;
-  link.href=CV.toDataURL('image/png');
-  link.click();
-}
-
-// ══════════════════════════════════════════════════════
-//  FILE LOADING
-// ══════════════════════════════════════════════════════
-document.getElementById('fi').addEventListener('change',e=>{
-  if(e.target.files[0]) loadF(e.target.files[0]);
-});
-const DR2=document.getElementById('drop');
-DR2.addEventListener('dragover',e=>{e.preventDefault();DR2.classList.add('drag');});
-DR2.addEventListener('dragleave',()=>DR2.classList.remove('drag'));
-DR2.addEventListener('drop',e=>{e.preventDefault();DR2.classList.remove('drag');if(e.dataTransfer.files[0])loadF(e.dataTransfer.files[0]);});
-DR2.addEventListener('click',()=>document.getElementById('fi').click());
-window.addEventListener('dragover',e=>e.preventDefault());
-window.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)loadF(f);});
-
-function loadF(f){
-  const r=new FileReader();
-  r.onload=e=>{
-    try{
-      if(f.name.endsWith('.json')) parseJSON(e.target.result);
-      else parseCSV(e.target.result);
-      DR2.style.display='none';
-    }catch(err){alert('Load error:\n'+err.message);}
-  };
-  r.readAsText(f);
-}
-
-function parseCSV(txt){
-  const lines=txt.trim().split('\n'), hdr=lines[0].split(',').map(h=>h.trim()), byId={};
-  for(let i=1;i<lines.length;i++){
-    const v=lines[i].split(','); if(v.length<4) continue;
-    const row={}; hdr.forEach((h,k)=>row[h]=(v[k]||'').trim());
-    const d=+row.drone_id; if(isNaN(d)) continue;
-    if(!byId[d]) byId[d]=[];
-    byId[d].push({t:+row.t,x:+row.x,y:+row.y,z:+row.z,r:+row.r,g:+row.g,b:+row.b});
-  }
-  const ids=Object.keys(byId).map(Number).sort((a,b)=>a-b);
-  drones=ids.map(id=>({id,traj:byId[id].sort((a,b)=>a.t-b.t)}));
-  onLoad();
-}
-
-function parseJSON(txt){
-  const sh=JSON.parse(txt);
-  drones=sh.drones.map(d=>({id:d.id,traj:d.waypoints.map(w=>({t:w.t,x:w.x,y:w.y,z:w.z,r:w.color[0],g:w.color[1],b:w.color[2]}))}));
-  onLoad();
-}
-
-function onLoad(){
-  nS=drones[0]?.traj.length||0;
-  tMax=drones[0]?.traj[nS-1]?.t||0;
-  // FIX: compute fps from time difference between steps, not average
-  if(nS>2&&tMax>0){
-    const dt=drones[0].traj[1].t-drones[0].traj[0].t;
-    fps=dt>0?Math.round(1/dt):10;
-  } else fps=10;
-  curS=0; curSf=0; sel=-1; followDrone=-1;
-  document.getElementById('hN').textContent=drones.length;
-  document.getElementById('hD').textContent=tMax.toFixed(1)+'s';
-  document.getElementById('tE').textContent=tMax.toFixed(1);
-  document.getElementById('show-info').innerHTML=
-    `<div>Drones: <b style="color:#aaa">${drones.length}</b></div>`+
-    `<div>Duration: <b style="color:#aaa">${tMax.toFixed(1)}s</b></div>`+
-    `<div>Steps: <b style="color:#aaa">${nS}</b></div>`+
-    `<div>Rate: <b style="color:#aaa">${fps} Hz</b></div>`;
-  buildFleet(); detectSceneTimes(); buildTimelineMarkers();
-  cam.persp=true;
-  document.getElementById('b-persp').textContent='PERSP';
-  document.getElementById('b-persp').classList.add('on');
-  focAll();
-}
-
-// Detect scene boundaries from large position jumps for timeline markers
-function detectSceneTimes(){
-  sceneTimes=[];
-  if(!drones.length||nS<2) return;
-  const d=drones[0];
-  for(let s=1;s<d.traj.length;s++){
-    const a=d.traj[s-1],b=d.traj[s];
-    const dt=b.t-a.t; if(dt<0.01) continue;
-    const dx=b.x-a.x,dy=b.y-a.y;
-    const spd=Math.sqrt(dx*dx+dy*dy)/dt;
-    if(spd>3&&(sceneTimes.length===0||b.t-sceneTimes[sceneTimes.length-1]>3)){
-      sceneTimes.push(b.t);
-    }
-  }
-}
-
-function buildTimelineMarkers(){
-  const el=document.getElementById('tl-marks'); el.innerHTML='';
-  if(!tMax) return;
-  sceneTimes.forEach(t=>{
-    const pct=(t/tMax)*100;
-    const mk=document.createElement('div'); mk.className='mk';
-    mk.style.left=pct+'%';
-    mk.title=`Scene at ${t.toFixed(1)}s`;
-    el.appendChild(mk);
-  });
-}
-
-// ══════════════════════════════════════════════════════
-//  BACKGROUND PRESETS
-// ══════════════════════════════════════════════════════
-const BG={
-  night: ['#1a1a2e','#0a0a14'],
-  dark:  ['#111111','#080808'],
-  dusk:  ['#1c1030','#0d0a1c'],
-  studio:['#282828','#181818'],
-  day:   ['#4a6fa5','#87a9c8'],
-};
-function applyBgPreset(){
-  const k=document.getElementById('bgp').value, p=BG[k]; if(!p) return;
-  document.getElementById('bg0').value=p[0];
-  document.getElementById('bg1').value=p[1]; redraw();
-}
-
-// ══════════════════════════════════════════════════════
-//  UI HELPERS
-// ══════════════════════════════════════════════════════
-function togO(k,el){O[k]=!O[k];el.classList.toggle('on',O[k]);redraw();}
-function tSec(h){h.classList.toggle('c');h.nextElementSibling.classList.toggle('h');}
-function rv(el,id,sfx=''){document.getElementById(id).textContent=el.value+(sfx||'');}
-
-// ══════════════════════════════════════════════════════
-//  LIVE AUTO-RELOAD (watch mode)
-// ══════════════════════════════════════════════════════
-let lastMt=0;
-setInterval(()=>{
-  fetch('/updated').then(r=>r.json()).then(d=>{
-    if(d.mtime&&d.mtime>lastMt&&lastMt>0){lastMt=d.mtime;fetch('/preview.csv').then(r=>r.text()).then(t=>{parseCSV(t);console.log('[live] reloaded');});}
-    if(lastMt===0) lastMt=d.mtime||0;
-  }).catch(()=>{});
-},2000);
-
-// ══════════════════════════════════════════════════════
-//  INIT
-// ══════════════════════════════════════════════════════
-VP.focus();
-new ResizeObserver(()=>redraw()).observe(CV);
-updLabel();
-looping=true; document.getElementById('lp').classList.add('on');
-redraw();
-</script>
-</body>
+	<head>
+		<meta charset="UTF-8" />
+		<title>DroneShow 3D Preview</title>
+		<style>
+			* {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+				user-select: none;
+			}
+			html,
+			body {
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+				background: #181818;
+				color: #ccc;
+				font-family: "Segoe UI", system-ui, sans-serif;
+				font-size: 12px;
+			}
+			#app {
+				display: flex;
+				flex-direction: column;
+				height: 100vh;
+			}
+
+			/* ── toolbar ── */
+			#tb {
+				background: #282828;
+				border-bottom: 1px solid #0e0e0e;
+				display: flex;
+				align-items: center;
+				gap: 2px;
+				padding: 2px 8px;
+				flex-shrink: 0;
+				flex-wrap: wrap;
+				min-height: 30px;
+			}
+			.tb-sep {
+				width: 1px;
+				height: 16px;
+				background: #444;
+				margin: 0 3px;
+				flex-shrink: 0;
+				align-self: center;
+			}
+			.t {
+				background: none;
+				border: 1px solid transparent;
+				color: #aaa;
+				cursor: pointer;
+				padding: 2px 8px;
+				border-radius: 3px;
+				font-size: 11px;
+				white-space: nowrap;
+				flex-shrink: 0;
+				line-height: 18px;
+				transition: background 0.1s;
+			}
+			.t:hover {
+				background: #3a3a3a;
+				color: #eee;
+			}
+			.t.on {
+				background: #1e3f6e;
+				color: #7ab4f5;
+				border-color: #2a5a9a;
+			}
+			#tb-title {
+				font-size: 12px;
+				font-weight: 600;
+				color: #ddd;
+				margin-right: 4px;
+				flex-shrink: 0;
+				letter-spacing: 0.5px;
+			}
+			.spacer {
+				flex: 1;
+				min-width: 8px;
+			}
+			.tb-stat {
+				font-size: 11px;
+				color: #555;
+				white-space: nowrap;
+				flex-shrink: 0;
+				padding: 0 4px;
+			}
+			.tb-stat b {
+				color: #888;
+			}
+
+			/* ── main layout ── */
+			#main {
+				flex: 1;
+				display: flex;
+				overflow: hidden;
+				min-height: 0;
+			}
+
+			/* ── viewport ── */
+			#vp {
+				flex: 1;
+				position: relative;
+				overflow: hidden;
+			}
+			#vp:focus {
+				outline: none;
+			}
+			#c {
+				display: block;
+				width: 100%;
+				height: 100%;
+				cursor: crosshair;
+			}
+
+			/* ── overlays ── */
+			.ov {
+				position: absolute;
+				pointer-events: none;
+			}
+			#ov-name {
+				top: 8px;
+				left: 10px;
+				font-size: 13px;
+				font-weight: 500;
+				color: rgba(235, 235, 235, 0.9);
+				text-shadow: 0 1px 6px rgba(0, 0, 0, 0.99);
+			}
+			#ov-sub {
+				top: 28px;
+				left: 10px;
+				font-size: 10px;
+				color: rgba(140, 140, 140, 0.6);
+				font-variant-numeric: tabular-nums;
+			}
+			#ov-mode {
+				top: 8px;
+				left: 10px;
+				margin-top: 46px;
+				font-size: 10px;
+				color: rgba(120, 120, 255, 0.6);
+			}
+			#ov-gizmo {
+				top: 8px;
+				right: 8px;
+				width: 80px;
+				height: 80px;
+			}
+			#gc {
+				display: block;
+			}
+
+			#ov-follow {
+				top: 8px;
+				left: 50%;
+				transform: translateX(-50%);
+				background: rgba(200, 120, 0, 0.18);
+				border: 1px solid rgba(255, 160, 0, 0.55);
+				border-radius: 4px;
+				padding: 3px 14px;
+				font-size: 11px;
+				color: #ffb04a;
+				pointer-events: none;
+				display: none;
+				white-space: nowrap;
+			}
+
+			/* viewport guide lines (ruler ticks at edges) */
+			#ov-rulers {
+				inset: 0;
+				pointer-events: none;
+			}
+
+			/* ── drop zone ── */
+			#drop {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 14px;
+				background: #141414;
+				z-index: 20;
+				transition: background 0.15s;
+				cursor: pointer;
+			}
+			#drop.drag {
+				background: #0f1b28;
+			}
+			#drop h2 {
+				font-size: 18px;
+				font-weight: 400;
+				color: #6a9fd8;
+			}
+			#drop p {
+				color: #555;
+				font-size: 12px;
+				text-align: center;
+				line-height: 1.9;
+			}
+			.dbtn {
+				background: #1a3555;
+				border: 1px solid #2d5f9a;
+				border-radius: 5px;
+				color: #6aabf5;
+				padding: 8px 24px;
+				cursor: pointer;
+				font-size: 13px;
+			}
+			.dbtn:hover {
+				background: #1e4268;
+			}
+			#fi {
+				display: none;
+			}
+
+			/* ── sidebar — WIDER by default ── */
+			#sb {
+				width: 280px;
+				min-width: 260px;
+				background: #222;
+				border-left: 1px solid #0e0e0e;
+				display: flex;
+				flex-direction: column;
+				overflow-y: auto;
+				flex-shrink: 0;
+			}
+			.sec {
+				border-bottom: 1px solid #111;
+			}
+			.sh {
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				padding: 5px 9px;
+				cursor: pointer;
+				background: #292929;
+				font-size: 11px;
+				font-weight: 600;
+				color: #bbb;
+				min-height: 26px;
+				letter-spacing: 0.2px;
+			}
+			.sh:hover {
+				background: #2f2f2f;
+			}
+			.sh .a {
+				font-size: 9px;
+				color: #555;
+				transition: transform 0.15s;
+				margin-right: 1px;
+			}
+			.sh.c .a {
+				transform: rotate(-90deg);
+			}
+			.sb-body {
+				padding: 9px 10px;
+			}
+			.sb-body.h {
+				display: none;
+			}
+
+			/* controls */
+			.row {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				margin-bottom: 7px;
+			}
+			.row:last-child {
+				margin-bottom: 0;
+			}
+			.row label {
+				width: 80px;
+				color: #999;
+				font-size: 11px;
+				flex-shrink: 0;
+				line-height: 1.3;
+			}
+			.row input[type="range"] {
+				flex: 1;
+				height: 3px;
+				accent-color: #3a7bd5;
+				cursor: pointer;
+			}
+			.row .v {
+				width: 36px;
+				text-align: right;
+				color: #7ab4f5;
+				font-size: 10px;
+				font-variant-numeric: tabular-nums;
+			}
+			.row input[type="color"] {
+				width: 38px;
+				height: 20px;
+				border: 1px solid #3a3a3a;
+				border-radius: 3px;
+				cursor: pointer;
+				padding: 0 2px;
+			}
+			.row select {
+				flex: 1;
+				background: #252525;
+				border: 1px solid #3a3a3a;
+				color: #ccc;
+				border-radius: 3px;
+				padding: 2px 5px;
+				font-size: 11px;
+			}
+
+			/* stat boxes */
+			.sg {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 5px;
+				margin-bottom: 6px;
+			}
+			.sc {
+				background: #1a1a1a;
+				border-radius: 3px;
+				padding: 5px 7px;
+			}
+			.sl {
+				font-size: 9px;
+				color: #555;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+			}
+			.sv {
+				font-size: 14px;
+				font-weight: 500;
+				color: #7ab4f5;
+				font-variant-numeric: tabular-nums;
+				margin-top: 1px;
+			}
+			.sv.ok {
+				color: #4a9e5c;
+			}
+			.sv.w {
+				color: #d4922a;
+			}
+			.sv.bad {
+				color: #c94040;
+			}
+
+			/* numpad grid */
+			.ng {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 3px;
+				margin-bottom: 6px;
+			}
+			.nk {
+				background: #272727;
+				border: 1px solid #363636;
+				border-radius: 3px;
+				padding: 5px 2px;
+				text-align: center;
+				cursor: pointer;
+				font-size: 10px;
+				color: #999;
+				transition: background 0.1s;
+				line-height: 1.3;
+			}
+			.nk:hover {
+				background: #363636;
+				color: #eee;
+			}
+			.nk:active {
+				background: #1a3555;
+				border-color: #3a7bd5;
+				color: #7ab4f5;
+			}
+
+			/* fleet list */
+			.fi {
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				padding: 3px 5px;
+				border-radius: 2px;
+				cursor: pointer;
+				font-size: 11px;
+				line-height: 1.4;
+			}
+			.fi:hover {
+				background: #2a2a2a;
+			}
+			.fi.sel {
+				background: #1a3555;
+			}
+			.fi.follow {
+				background: #261800;
+				border-left: 2px solid #ff9a00;
+				padding-left: 3px;
+			}
+			.fd {
+				width: 9px;
+				height: 9px;
+				border-radius: 50%;
+				flex-shrink: 0;
+			}
+			.fn {
+				color: #aaa;
+				width: 26px;
+				flex-shrink: 0;
+				font-variant-numeric: tabular-nums;
+			}
+			.fz {
+				color: #555;
+				font-size: 10px;
+				font-variant-numeric: tabular-nums;
+			}
+			.fspd {
+				color: #4a9e5c;
+				font-size: 10px;
+				min-width: 36px;
+				text-align: right;
+				font-variant-numeric: tabular-nums;
+				margin-left: auto;
+			}
+			.divider {
+				height: 1px;
+				background: #1c1c1c;
+				margin: 7px 0;
+			}
+
+			/* help section */
+			.help-block {
+				background: #1a1a1a;
+				border-radius: 4px;
+				padding: 7px 9px;
+				margin-bottom: 7px;
+				font-size: 11px;
+				color: #888;
+				line-height: 1.7;
+			}
+			.help-block:last-child {
+				margin-bottom: 0;
+			}
+			.help-block b {
+				color: #aaa;
+				display: block;
+				margin-bottom: 2px;
+				font-size: 11px;
+			}
+			.help-block kbd {
+				background: #222;
+				border: 1px solid #3a3a3a;
+				border-radius: 2px;
+				padding: 0 4px;
+				font-size: 10px;
+				color: #bbb;
+				font-family: inherit;
+				white-space: nowrap;
+			}
+			.help-row {
+				display: flex;
+				align-items: baseline;
+				gap: 6px;
+				margin-bottom: 2px;
+			}
+			.help-row .hk {
+				min-width: 90px;
+				flex-shrink: 0;
+			}
+			.help-row .hd {
+				color: #666;
+				font-size: 11px;
+			}
+
+			/* ── timeline ── */
+			#tl {
+				background: #1a1a1a;
+				border-top: 1px solid #0e0e0e;
+				flex-shrink: 0;
+				padding: 4px 10px 5px;
+			}
+			#tl-marks {
+				height: 7px;
+				position: relative;
+				margin-bottom: 3px;
+			}
+			.mk {
+				position: absolute;
+				top: 0;
+				width: 2px;
+				height: 100%;
+				background: #3a7bd5;
+				opacity: 0.7;
+				border-radius: 1px;
+				cursor: pointer;
+			}
+			.mk:hover {
+				background: #6aa0f5;
+				opacity: 1;
+			}
+			#tl-row {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+			}
+			#pl {
+				background: #2a2a2a;
+				border: 1px solid #3a3a3a;
+				color: #ccc;
+				cursor: pointer;
+				width: 26px;
+				height: 22px;
+				border-radius: 3px;
+				font-size: 13px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-shrink: 0;
+				transition: background 0.1s;
+			}
+			#pl:hover {
+				background: #3a3a3a;
+			}
+			#pl.on {
+				background: #1e3f6e;
+				border-color: #3a7bd5;
+				color: #7ab4f5;
+			}
+			#lp {
+				background: #2a2a2a;
+				border: 1px solid #3a3a3a;
+				color: #555;
+				cursor: pointer;
+				width: 22px;
+				height: 22px;
+				border-radius: 3px;
+				font-size: 12px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-shrink: 0;
+				transition: background 0.1s;
+			}
+			#lp:hover {
+				background: #3a3a3a;
+				color: #ccc;
+			}
+			#lp.on {
+				background: #1a2e1a;
+				border-color: #3a8a3a;
+				color: #5ac85a;
+			}
+			#sc {
+				flex: 1;
+				height: 4px;
+				accent-color: #3a7bd5;
+				cursor: pointer;
+			}
+			.tt {
+				font-size: 11px;
+				color: #666;
+				font-variant-numeric: tabular-nums;
+				white-space: nowrap;
+			}
+			.tt b {
+				color: #999;
+			}
+			.sb2 {
+				display: flex;
+				gap: 2px;
+			}
+			.sp {
+				background: #222;
+				border: 1px solid #333;
+				color: #666;
+				border-radius: 2px;
+				padding: 2px 7px;
+				cursor: pointer;
+				font-size: 10px;
+				white-space: nowrap;
+				transition: background 0.1s;
+			}
+			.sp:hover {
+				background: #333;
+				color: #ccc;
+			}
+			.sp.on {
+				background: #1a3555;
+				border-color: #3a7bd5;
+				color: #7ab4f5;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app">
+			<!-- ═══ TOOLBAR ═══ -->
+			<div id="tb">
+				<span id="tb-title">DroneShow 3D</span>
+				<div class="tb-sep"></div>
+				<button class="t" onclick="document.getElementById('fi').click()">
+					📂 Open
+				</button>
+				<input type="file" id="fi" accept=".csv,.json" />
+				<button class="t" onclick="screenshot()" title="Save PNG">
+					📷 Shot
+				</button>
+				<div class="tb-sep"></div>
+				<button class="t on" id="b-grid" onclick="togO('grid', this)">
+					Grid
+				</button>
+				<button class="t on" id="b-glow" onclick="togO('glow', this)">
+					Glow
+				</button>
+				<button class="t on" id="b-trail" onclick="togO('trail', this)">
+					Trail
+				</button>
+				<button class="t on" id="b-future" onclick="togO('future', this)">
+					Future
+				</button>
+				<button class="t" id="b-ids" onclick="togO('ids', this)">IDs</button>
+				<button class="t" id="b-shadow" onclick="togO('shadow', this)">
+					Shadow
+				</button>
+				<button class="t" id="b-warn" onclick="togO('warnCirc', this)">
+					⚠ Sep
+				</button>
+				<div class="tb-sep"></div>
+				<button class="t on" id="b-persp" onclick="togPersp()">PERSP</button>
+				<div class="spacer"></div>
+				<span class="tb-stat">N:<b id="hN">—</b></span>
+				<span class="tb-stat">Dur:<b id="hD">—</b></span>
+				<span class="tb-stat">Sep:<b id="hSep">—</b></span>
+			</div>
+
+			<div id="main">
+				<!-- ═══ VIEWPORT ═══ -->
+				<div id="vp" tabindex="0">
+					<canvas id="c"></canvas>
+
+					<!-- drop zone shown before file load -->
+					<div id="drop">
+						<h2>DroneShow 3D Preview</h2>
+						<p>
+							Drop <b>preview.csv</b> or <b>show_skybrush.json</b><br />
+							to visualise your drone show in 3D
+						</p>
+						<button
+							class="dbtn"
+							onclick="document.getElementById('fi').click()"
+						>
+							Open file…
+						</button>
+						<p style="font-size: 10px; color: #2d2d2d; margin-top: 6px">
+							from droneshow/exports/
+						</p>
+					</div>
+
+					<!-- corner labels -->
+					<div class="ov" id="ov-name">User Perspective</div>
+					<div class="ov" id="ov-sub"></div>
+					<div class="ov" id="ov-mode"></div>
+
+					<!-- follow banner -->
+					<div id="ov-follow" class="ov">
+						● Following Drone <span id="follow-id">—</span> &nbsp;·&nbsp; click
+						another drone or Esc to stop
+					</div>
+
+					<!-- axis gizmo (top-right) -->
+					<div class="ov" id="ov-gizmo">
+						<canvas id="gc" width="80" height="80"></canvas>
+					</div>
+				</div>
+
+				<!-- ═══ SIDEBAR ═══ -->
+				<div id="sb">
+					<!-- ── BACKGROUND ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Background
+						</div>
+						<div class="sb-body">
+							<div class="row">
+								<label>Preset</label>
+								<select id="bgp" onchange="applyBgPreset()">
+									<option value="night">Night sky</option>
+									<option value="dark">Pure dark</option>
+									<option value="dusk">Dusk</option>
+									<option value="studio">Studio grey</option>
+									<option value="day">Daytime</option>
+								</select>
+							</div>
+							<div class="row">
+								<label>Top colour</label>
+								<input
+									type="color"
+									id="bg0"
+									value="#161624"
+									oninput="redraw()"
+								/>
+							</div>
+							<div class="row">
+								<label>Bottom colour</label>
+								<input
+									type="color"
+									id="bg1"
+									value="#090910"
+									oninput="redraw()"
+								/>
+							</div>
+						</div>
+					</div>
+
+					<!-- ── VIEWPORT SETTINGS ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Display
+						</div>
+						<div class="sb-body">
+							<div class="row">
+								<label>Drone size</label>
+								<input
+									type="range"
+									id="dsz"
+									min="1"
+									max="20"
+									value="5"
+									oninput="
+										rv(this, 'vdsz');
+										redraw();
+									"
+								/>
+								<span class="v" id="vdsz">5</span>
+							</div>
+							<div class="row">
+								<label>Glow radius</label>
+								<input
+									type="range"
+									id="gsz"
+									min="4"
+									max="80"
+									value="20"
+									oninput="
+										rv(this, 'vgsz');
+										redraw();
+									"
+								/>
+								<span class="v" id="vgsz">20</span>
+							</div>
+							<div class="row">
+								<label>Trail length</label>
+								<input
+									type="range"
+									id="tsz"
+									min="0"
+									max="400"
+									value="80"
+									oninput="
+										rv(this, 'vtsz');
+										redraw();
+									"
+								/>
+								<span class="v" id="vtsz">80</span>
+							</div>
+							<div class="row">
+								<label>Future steps</label>
+								<input
+									type="range"
+									id="fsz"
+									min="5"
+									max="400"
+									value="80"
+									oninput="
+										rv(this, 'vfsz');
+										redraw();
+									"
+								/>
+								<span class="v" id="vfsz">80</span>
+							</div>
+							<div class="row">
+								<label>Grid size</label>
+								<input
+									type="range"
+									id="gstep"
+									min="2"
+									max="50"
+									value="10"
+									oninput="
+										rv(this, 'vgstep', 'm');
+										redraw();
+									"
+								/>
+								<span class="v" id="vgstep">10m</span>
+							</div>
+							<div class="row">
+								<label>Sep radius</label>
+								<input
+									type="range"
+									id="wrad"
+									min="0.5"
+									max="10"
+									step="0.5"
+									value="2.5"
+									oninput="
+										rv(this, 'vwrad', 'm');
+										redraw();
+									"
+								/>
+								<span class="v" id="vwrad">2.5m</span>
+							</div>
+							<div class="divider"></div>
+							<div class="row">
+								<label>FOV</label>
+								<input
+									type="range"
+									id="fov"
+									min="20"
+									max="120"
+									value="55"
+									oninput="
+										rv(this, 'vfov', '°');
+										redraw();
+									"
+								/>
+								<span class="v" id="vfov">55°</span>
+							</div>
+							<div class="row">
+								<label>Near clip</label>
+								<input
+									type="range"
+									id="near"
+									min="0.1"
+									max="8"
+									step="0.1"
+									value="0.5"
+									oninput="
+										rv(this, 'vnear');
+										redraw();
+									"
+								/>
+								<span class="v" id="vnear">0.5</span>
+							</div>
+						</div>
+					</div>
+
+					<!-- ── CAMERA ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Camera
+						</div>
+						<div class="sb-body">
+							<div class="ng">
+								<div
+									class="nk"
+									onclick="sv('front')"
+									title="Num 1  — view from +Y axis"
+								>
+									1 Front
+								</div>
+								<div
+									class="nk"
+									onclick="sv('top')"
+									title="Num 7  — view from +Z (above)"
+								>
+									7 Top
+								</div>
+								<div
+									class="nk"
+									onclick="sv('right')"
+									title="Num 3  — view from +X axis"
+								>
+									3 Right
+								</div>
+								<div
+									class="nk"
+									onclick="sv('back')"
+									title="Ctrl+1 — view from -Y axis"
+								>
+									C1 Back
+								</div>
+								<div
+									class="nk"
+									onclick="sv('bottom')"
+									title="Ctrl+7 — view from below"
+								>
+									C7 Bot
+								</div>
+								<div
+									class="nk"
+									onclick="sv('left')"
+									title="Ctrl+3 — view from -X axis"
+								>
+									C3 Left
+								</div>
+								<div
+									class="nk"
+									onclick="orb(-15, 0)"
+									title="Num 4  — orbit left 15°"
+								>
+									4 ◀
+								</div>
+								<div
+									class="nk"
+									onclick="focAll()"
+									title="Num 0 / .  — frame all drones"
+								>
+									0 Focus
+								</div>
+								<div
+									class="nk"
+									onclick="orb(15, 0)"
+									title="Num 6  — orbit right 15°"
+								>
+									6 ▶
+								</div>
+								<div
+									class="nk"
+									onclick="orb(0, 15)"
+									title="Num 8  — orbit up 15°"
+								>
+									8 ▲
+								</div>
+								<div
+									class="nk"
+									onclick="togPersp()"
+									title="Num 5  — toggle persp/ortho"
+								>
+									5 P/O
+								</div>
+								<div
+									class="nk"
+									onclick="orb(0, -15)"
+									title="Num 2  — orbit down 15°"
+								>
+									2 ▼
+								</div>
+								<div class="nk" onclick="zm(1.15)" title="Num −  — zoom out">
+									− Zoom
+								</div>
+								<div
+									class="nk"
+									onclick="focAll()"
+									title="Period — frame selection"
+								>
+									· Frame
+								</div>
+								<div class="nk" onclick="zm(0.87)" title="Num +  — zoom in">
+									+ Zoom
+								</div>
+							</div>
+							<div class="divider"></div>
+							<div class="nk" style="width: 100%" onclick="stopFollow()">
+								Stop Following (Esc)
+							</div>
+						</div>
+					</div>
+
+					<!-- ── LIVE STATS ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Live stats
+						</div>
+						<div class="sb-body">
+							<div class="sg">
+								<div class="sc">
+									<div class="sl">Active</div>
+									<div class="sv" id="stA">—</div>
+								</div>
+								<div class="sc">
+									<div class="sl">Min sep</div>
+									<div class="sv" id="stS">—</div>
+								</div>
+								<div class="sc">
+									<div class="sl">Collisions</div>
+									<div class="sv" id="stC">—</div>
+								</div>
+								<div class="sc">
+									<div class="sl">Frame</div>
+									<div class="sv" id="stF">—</div>
+								</div>
+							</div>
+							<div class="divider"></div>
+							<div
+								id="sel-info"
+								style="font-size: 10px; color: #555; line-height: 1.8"
+							>
+								No drone selected
+							</div>
+						</div>
+					</div>
+
+					<!-- ── FLEET ── -->
+					<div class="sec" style="flex: 1; min-height: 0">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Fleet
+							<span
+								id="fcount"
+								style="color: #444; font-weight: 400; margin-left: 5px"
+							></span>
+							<span
+								style="
+									color: #555;
+									font-weight: 400;
+									font-size: 10px;
+									margin-left: auto;
+								"
+								>click=select · dbl=follow</span
+							>
+						</div>
+						<div
+							class="sb-body"
+							id="flist"
+							style="overflow-y: auto; max-height: 220px; padding: 4px 5px"
+						></div>
+					</div>
+
+					<!-- ── HELP — viewport explanation ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Help — Viewport Guide
+						</div>
+						<div class="sb-body" style="padding: 8px 10px">
+							<div class="help-block">
+								<b>What you're looking at</b>
+								The 3D viewport shows your drone show in world space. The
+								<span style="color: #d44">X</span> axis runs East,
+								<span style="color: #4b4">Y</span> runs North, and
+								<span style="color: #46c">Z</span> is Up. The grid is the
+								takeoff ground plane. The coloured axis lines meet at the world
+								origin (0,0,0). The small axis widget in the top-right corner
+								always shows which way you're looking.
+							</div>
+
+							<div class="help-block">
+								<b>Perspective vs Orthographic (Num 5)</b>
+								<span style="color: #777; font-size: 11px">
+									<b style="color: #aaa">PERSP</b> — objects farther away appear
+									smaller, just like real life. Use this for a natural overview
+									of the show.<br />
+									<b style="color: #aaa">ORTHO</b> — no foreshortening; parallel
+									lines stay parallel. Use this when aligning formations
+									(Front/Top/Right views). Named views (1/3/7) automatically
+									switch to ortho. Scroll wheel zooms in both modes.
+								</span>
+							</div>
+
+							<div class="help-block">
+								<b>Navigation</b>
+								<div class="help-row">
+									<span class="hk"><kbd>MMB drag</kbd></span
+									><span class="hd">Orbit around scene centre</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Shift+MMB</kbd></span
+									><span class="hd">Pan (slide the camera sideways)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>RMB drag</kbd></span
+									><span class="hd">Pan (alternative)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Alt+LMB</kbd></span
+									><span class="hd">Orbit (alternative)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Scroll</kbd></span
+									><span class="hd">Zoom in / out</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>0 or .</kbd></span
+									><span class="hd">Frame all drones</span>
+								</div>
+							</div>
+
+							<div class="help-block">
+								<b>Named views (numpad)</b>
+								<div class="help-row">
+									<span class="hk"><kbd>1</kbd> Front</span
+									><span class="hd">Look from +Y → see XZ plane</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>3</kbd> Right</span
+									><span class="hd">Look from +X → see YZ plane</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>7</kbd> Top</span
+									><span class="hd">Look from above → see XY (map view)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Ctrl+1/3/7</kbd></span
+									><span class="hd">Opposite views (Back/Left/Bottom)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>4/6</kbd></span
+									><span class="hd">Orbit left / right 15°</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>8/2</kbd></span
+									><span class="hd">Orbit up / down 15°</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>+/−</kbd></span
+									><span class="hd">Zoom in / out</span>
+								</div>
+							</div>
+
+							<div class="help-block">
+								<b>Trails &amp; Future lines</b>
+								The solid fade behind each drone is its
+								<b style="color: #aaa">past trail</b> (thickness = recency). The
+								dashed lines ahead are the
+								<b style="color: #aaa">planned future path</b>; the faint ghost
+								dot is where that drone will be after "Future steps" frames.
+								Increase the trail / future step sliders to see more history or
+								lookahead.
+							</div>
+
+							<div class="help-block">
+								<b>Fleet list</b>
+								<div class="help-row">
+									<span class="hk"><kbd>Click</kbd></span
+									><span class="hd">Select drone (shows XYZ + speed)</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Double-click</kbd></span
+									><span class="hd">Follow drone — camera locks to it</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Click other</kbd></span
+									><span class="hd">Stops follow, selects new drone</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Esc</kbd></span
+									><span class="hd">Stop following, deselect</span>
+								</div>
+							</div>
+
+							<div class="help-block">
+								<b>Playback</b>
+								<div class="help-row">
+									<span class="hk"><kbd>Space</kbd></span
+									><span class="hd">Play / pause</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>← →</kbd></span
+									><span class="hd">Step one frame</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Shift+← →</kbd></span
+									><span class="hd">Step 10 frames</span>
+								</div>
+								<div class="help-row">
+									<span class="hk"><kbd>Home / End</kbd></span
+									><span class="hd">Jump to start / end</span>
+								</div>
+								Blue ticks on the timeline scrubber mark detected scene
+								transitions.
+							</div>
+						</div>
+					</div>
+
+					<!-- ── SHOW INFO ── -->
+					<div class="sec">
+						<div class="sh" onclick="tSec(this)">
+							<span class="a">▾</span>Show info
+						</div>
+						<div
+							class="sb-body"
+							id="show-info"
+							style="font-size: 11px; color: #666; line-height: 2"
+						></div>
+					</div>
+				</div>
+				<!-- #sb -->
+			</div>
+			<!-- #main -->
+
+			<!-- ═══ TIMELINE ═══ -->
+			<div id="tl">
+				<div id="tl-marks"></div>
+				<div id="tl-row">
+					<button id="pl" onclick="togPlay()">▶</button>
+					<button id="lp" onclick="togLoop()" title="Loop playback">⟳</button>
+					<button
+						class="nk"
+						style="width: 24px; height: 22px; flex-shrink: 0; font-size: 12px"
+						onclick="seek(0)"
+					>
+						⏮
+					</button>
+					<input
+						type="range"
+						id="sc"
+						min="0"
+						max="1000"
+						value="0"
+						oninput="onSc(+this.value)"
+					/>
+					<span class="tt"
+						><b id="tC">0.00</b> / <span id="tE">0.0</span>s</span
+					>
+					<span
+						class="tt"
+						style="color: #333; font-size: 10px; margin-left: 4px"
+						>fr<b id="tF" style="color: #555">0</b></span
+					>
+					<div class="sb2">
+						<div class="sp" id="sp025" onclick="setSp(0.25, this)">¼×</div>
+						<div class="sp" id="sp05" onclick="setSp(0.5, this)">½×</div>
+						<div class="sp on" id="sp1" onclick="setSp(1, this)">1×</div>
+						<div class="sp" id="sp2" onclick="setSp(2, this)">2×</div>
+						<div class="sp" id="sp5" onclick="setSp(5, this)">5×</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<!-- #app -->
+
+		<script>
+			"use strict";
+			// ══════════════════════════════════════════
+			//  DATA
+			// ══════════════════════════════════════════
+			let drones = [],
+				nS = 0,
+				tMax = 0,
+				fps = 10;
+			let curS = 0,
+				curSf = 0;
+			let playing = false,
+				spd = 1,
+				rafId = null,
+				lt = 0,
+				looping = true;
+			let sel = -1,
+				followDrone = -1;
+			let dblTimer = null;
+			let sceneTimes = [];
+
+			// Orthographic zoom is INDEPENDENT of cam.dist so scroll in ortho
+			// doesn't move the camera, just changes the scale.
+			let orthoZoom = 5; // pixels per metre in ortho mode
+
+			// ══════════════════════════════════════════
+			//  CAMERA — spherical: az=0 → +Y (Front), az=90 → +X (Right)
+			// ══════════════════════════════════════════
+			const cam = {
+				az: 45,
+				el: 25,
+				dist: 80, // nice default: NE perspective view
+				px: 0,
+				py: 0,
+				pz: 15,
+				persp: true,
+				name: "User Perspective",
+				_az: 45,
+				_el: 25,
+				_dist: 80,
+				_px: 0,
+				_py: 0,
+				_pz: 15,
+				anim: false,
+			};
+			const DR = Math.PI / 180;
+			const CV = document.getElementById("c"),
+				CTX = CV.getContext("2d");
+			const GC = document.getElementById("gc"),
+				GX = GC.getContext("2d");
+			let W = 0,
+				H = 0;
+			const O = {
+				grid: true,
+				glow: true,
+				trail: true,
+				future: true,
+				ids: false,
+				shadow: false,
+				warnCirc: false,
+			};
+
+			// ══════════════════════════════════════════
+			//  PROJECTION
+			//  Camera sits at spherical (az,el,dist) around pivot (px,py,pz).
+			//  az=0 → camera on +Y axis (looking toward -Y = "Front" view).
+			//  az=90 → camera on +X axis (looking toward -X = "Right" view).
+			//  Z is world-up.
+			// ══════════════════════════════════════════
+			function buildView() {
+				const az = cam.az * DR,
+					el = cam.el * DR;
+				const cEl = Math.cos(el),
+					sEl = Math.sin(el);
+				const sAz = Math.sin(az),
+					cAz = Math.cos(az);
+				// Camera world position
+				const cpx = cam.px + cam.dist * cEl * sAz;
+				const cpy = cam.py + cam.dist * cEl * cAz;
+				const cpz = cam.pz + cam.dist * sEl;
+				// Forward vector (camera → pivot, normalised)
+				let fx = cam.px - cpx,
+					fy = cam.py - cpy,
+					fz = cam.pz - cpz;
+				const fl = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1;
+				fx /= fl;
+				fy /= fl;
+				fz /= fl;
+				// Right = forward × worldUp, handle gimbal lock near poles
+				let wux = 0,
+					wuy = 0,
+					wuz = 1;
+				let rx = fy * wuz - fz * wuy,
+					ry = fz * wux - fx * wuz,
+					rz = fx * wuy - fy * wux;
+				let rl = Math.sqrt(rx * rx + ry * ry + rz * rz);
+				if (rl < 1e-4) {
+					wux = 1;
+					wuy = 0;
+					wuz = 0;
+					rx = fy * wuz - fz * wuy;
+					ry = fz * wux - fx * wuz;
+					rz = fx * wuy - fy * wux;
+					rl = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1;
+				}
+				rx /= rl;
+				ry /= rl;
+				rz /= rl;
+				// Up = right × forward
+				const ux = ry * fz - rz * fy,
+					uy = rz * fx - rx * fz,
+					uz = rx * fy - ry * fx;
+				return { cpx, cpy, cpz, fx, fy, fz, rx, ry, rz, ux, uy, uz };
+			}
+
+			// Cache view matrix per frame to avoid rebuilding for every point
+			let _viewCache = null;
+			function getView() {
+				return _viewCache || (_viewCache = buildView());
+			}
+			function invalidateView() {
+				_viewCache = null;
+			}
+
+			function project(wx, wy, wz) {
+				const m = getView();
+				const dx = wx - m.cpx,
+					dy = wy - m.cpy,
+					dz = wz - m.cpz;
+				// Camera-space axes: right, up, forward-into-screen
+				const cx = dx * m.rx + dy * m.ry + dz * m.rz;
+				const cy = dx * m.ux + dy * m.uy + dz * m.uz;
+				const cz = dx * m.fx + dy * m.fy + dz * m.fz; // positive = in front of camera
+				const near = parseFloat(document.getElementById("near").value) || 0.5;
+				if (cz < near) return null;
+
+				let sx, sy, sc;
+				if (cam.persp) {
+					const fov =
+						(parseFloat(document.getElementById("fov").value) || 55) * DR;
+					const f = 1 / Math.tan(fov * 0.5);
+					sc = (f * (H * 0.5)) / cz; // pixels per world-metre at this depth
+					sx = W * 0.5 + cx * sc;
+					sy = H * 0.5 - cy * sc;
+				} else {
+					// Orthographic: orthoZoom is pixels/metre, independent of cam.dist
+					sc = orthoZoom;
+					sx = W * 0.5 + cx * sc;
+					sy = H * 0.5 - cy * sc;
+				}
+				return { sx, sy, depth: cz, sc };
+			}
+
+			// ══════════════════════════════════════════
+			//  SMOOTH CAMERA ANIMATION
+			// ══════════════════════════════════════════
+			function camTo(o) {
+				if (o.az !== undefined) cam._az = o.az;
+				if (o.el !== undefined) cam._el = Math.max(-89, Math.min(89, o.el));
+				if (o.dist !== undefined) cam._dist = Math.max(0.5, o.dist);
+				if (o.px !== undefined) cam._px = o.px;
+				if (o.py !== undefined) cam._py = o.py;
+				if (o.pz !== undefined) cam._pz = o.pz;
+				if (o.name) cam.name = o.name;
+				if (!cam.anim) {
+					cam.anim = true;
+					requestAnimationFrame(camSmooth);
+				}
+			}
+			function camSmooth() {
+				const A = 0.16,
+					E = 0.006;
+				let any = false;
+				["az", "el", "dist", "px", "py", "pz"].forEach((k) => {
+					const d = cam["_" + k] - cam[k];
+					if (Math.abs(d) > E) {
+						cam[k] += d * A;
+						any = true;
+					} else cam[k] = cam["_" + k];
+				});
+				invalidateView();
+				redraw();
+				if (any) requestAnimationFrame(camSmooth);
+				else cam.anim = false;
+			}
+
+			// ══════════════════════════════════════════
+			//  NAMED VIEWS
+			//  Blender convention: az=0 → Front (+Y axis looking -Y)
+			// ══════════════════════════════════════════
+			const VIEWS = {
+				front: { az: 0, el: 0, name: "Front" },
+				back: { az: 180, el: 0, name: "Back" },
+				right: { az: 90, el: 0, name: "Right" },
+				left: { az: 270, el: 0, name: "Left" },
+				top: { az: 0, el: 89.4, name: "Top" },
+				bottom: { az: 0, el: -89.4, name: "Bottom" },
+			};
+
+			function sv(k) {
+				const v = VIEWS[k];
+				if (!v) return;
+				cam.persp = false;
+				document.getElementById("b-persp").textContent = "ORTHO";
+				document.getElementById("b-persp").classList.remove("on");
+				// Fit orthoZoom so the swarm fills the view
+				const box = getSwarmBox();
+				if (box) {
+					const span =
+						k === "top" ? Math.max(box.ex - box.sx, box.ey - box.sy)
+						: k === "front" || k === "back" ?
+							Math.max(box.ex - box.sx, box.ez - box.sz)
+						:	Math.max(box.ey - box.sy, box.ez - box.sz);
+					orthoZoom = Math.max(
+						2,
+						Math.min(
+							200,
+							(Math.min(W || 800, H || 600) * 0.7) / Math.max(span, 1),
+						),
+					);
+				}
+				camTo({ ...v, name: v.name + " Orthographic" });
+				updLabel();
+			}
+
+			function togPersp() {
+				cam.persp = !cam.persp;
+				const b = document.getElementById("b-persp");
+				b.textContent = cam.persp ? "PERSP" : "ORTHO";
+				b.classList.toggle("on", cam.persp);
+				if (!cam.persp) {
+					// Set orthoZoom to match the current apparent view scale
+					const box = getSwarmBox();
+					if (box) {
+						const span =
+							Math.max(box.ex - box.sx, box.ey - box.sy, box.ez - box.sz) || 10;
+						orthoZoom = Math.max(
+							2,
+							(Math.min(W || 800, H || 600) * 0.7) / Math.max(span, 1),
+						);
+					}
+				}
+				updLabel();
+				invalidateView();
+				redraw();
+			}
+
+			function orb(daz, del) {
+				cam._az = cam.az + daz;
+				cam._el = Math.max(-89, Math.min(89, cam.el + del));
+				cam.name = "User";
+				stopFollow();
+				if (!cam.anim) {
+					cam.anim = true;
+					requestAnimationFrame(camSmooth);
+				}
+				updLabel();
+			}
+
+			function zm(f) {
+				if (cam.persp) {
+					cam._dist = Math.max(0.5, Math.min(2000, cam.dist * f));
+					if (!cam.anim) {
+						cam.anim = true;
+						requestAnimationFrame(camSmooth);
+					}
+				} else {
+					orthoZoom = Math.max(0.5, Math.min(500, orthoZoom * (1 / f)));
+					invalidateView();
+					redraw();
+				}
+			}
+
+			function updLabel() {
+				const mode = cam.persp ? " Perspective" : " Orthographic";
+				const base = cam.name
+					.replace(" Perspective", "")
+					.replace(" Orthographic", "");
+				document.getElementById("ov-name").textContent = base + mode;
+				document.getElementById("ov-mode").textContent =
+					cam.persp ? "" : (
+						"Zoom: scroll  ·  Orbit: MMB  ·  Pan: Shift+MMB or RMB"
+					);
+			}
+
+			// ══════════════════════════════════════════
+			//  SWARM BOUNDING BOX
+			// ══════════════════════════════════════════
+			function getSwarmBox() {
+				if (!drones.length) return null;
+				const s = Math.min(curS, nS - 1);
+				let xs = [],
+					ys = [],
+					zs = [];
+				drones.forEach((d) => {
+					const w = d.traj[s];
+					if (!w || (w.r === 0 && w.g === 0 && w.b === 0)) return;
+					xs.push(w.x);
+					ys.push(w.y);
+					zs.push(w.z);
+				});
+				if (!xs.length) {
+					drones.forEach((d) =>
+						d.traj.forEach((w) => {
+							xs.push(w.x);
+							ys.push(w.y);
+							zs.push(w.z);
+						}),
+					);
+				}
+				if (!xs.length) return null;
+				return {
+					sx: Math.min(...xs),
+					ex: Math.max(...xs),
+					sy: Math.min(...ys),
+					ey: Math.max(...ys),
+					sz: Math.min(...zs),
+					ez: Math.max(...zs),
+				};
+			}
+
+			// ══════════════════════════════════════════
+			//  FOCUS ALL
+			// ══════════════════════════════════════════
+			function focAll() {
+				const box = getSwarmBox();
+				if (!box) return;
+				const cx = (box.sx + box.ex) * 0.5,
+					cy = (box.sy + box.ey) * 0.5,
+					cz = (box.sz + box.ez) * 0.5;
+				const r = Math.max(
+					Math.max(box.ex - box.sx, box.ey - box.sy, box.ez - box.sz) * 0.5,
+					5,
+				);
+				if (cam.persp) {
+					const fov =
+						(parseFloat(document.getElementById("fov").value) || 55) * DR;
+					const dist = (r / Math.sin(fov * 0.5)) * 1.4;
+					cam.name = "User";
+					camTo({ px: cx, py: cy, pz: cz, dist });
+					updLabel();
+				} else {
+					orthoZoom = Math.max(
+						2,
+						(Math.min(W || 800, H || 600) * 0.7) / (r * 2 || 1),
+					);
+					cam.name = "User";
+					camTo({ px: cx, py: cy, pz: cz });
+					updLabel();
+				}
+				stopFollow();
+			}
+
+			// ══════════════════════════════════════════
+			//  FOLLOW MODE
+			// ══════════════════════════════════════════
+			function startFollow(di) {
+				followDrone = di;
+				sel = di;
+				document.getElementById("ov-follow").style.display = "block";
+				document.getElementById("follow-id").textContent = drones[di]?.id ?? di;
+				buildFleet();
+				redraw();
+			}
+			function stopFollow() {
+				if (followDrone < 0) return;
+				followDrone = -1;
+				document.getElementById("ov-follow").style.display = "none";
+				buildFleet();
+				redraw();
+			}
+			function applyFollow() {
+				if (followDrone < 0 || !drones[followDrone]) return;
+				const s = Math.min(curS, nS - 1);
+				const w = drones[followDrone].traj[s];
+				if (!w) return;
+				cam.px = cam._px = w.x;
+				cam.py = cam._py = w.y;
+				cam.pz = cam._pz = w.z;
+			}
+
+			// ══════════════════════════════════════════
+			//  HELPERS
+			// ══════════════════════════════════════════
+			function getSpeed(di, step) {
+				const d = drones[di];
+				if (!d || step < 1) return 0;
+				const a = d.traj[step - 1],
+					b = d.traj[step];
+				if (!a || !b) return 0;
+				const dt = b.t - a.t;
+				if (dt < 0.001) return 0;
+				return (
+					Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2) / dt
+				);
+			}
+
+			// ══════════════════════════════════════════
+			//  RENDER
+			// ══════════════════════════════════════════
+			function redraw() {
+				W = CV.width = CV.offsetWidth;
+				H = CV.height = CV.offsetHeight;
+				if (!W || !H) return;
+				invalidateView();
+				if (followDrone >= 0) applyFollow();
+
+				// Background
+				const bg = CTX.createLinearGradient(0, 0, 0, H);
+				bg.addColorStop(0, document.getElementById("bg0").value);
+				bg.addColorStop(1, document.getElementById("bg1").value);
+				CTX.fillStyle = bg;
+				CTX.fillRect(0, 0, W, H);
+
+				if (!drones.length) {
+					drawGizmo();
+					return;
+				}
+
+				const step = Math.min(curS, nS - 1);
+				const tLen = +document.getElementById("tsz").value;
+				const fLen = +document.getElementById("fsz").value;
+				const dSz = +document.getElementById("dsz").value;
+				const gR = +document.getElementById("gsz").value;
+				const wRad = +document.getElementById("wrad").value;
+
+				if (O.grid) drawGrid();
+
+				// Collect + depth-sort active drones
+				const items = [];
+				drones.forEach((d, di) => {
+					const w = d.traj[step];
+					if (!w || (w.r === 0 && w.g === 0 && w.b === 0)) return;
+					const p = project(w.x, w.y, w.z);
+					if (!p) return;
+					items.push({ d, di, w, p });
+				});
+				items.sort((a, b) => b.p.depth - a.p.depth);
+
+				// ── Past trails
+				if (O.trail && tLen > 0) {
+					drones.forEach((d) => {
+						const from = Math.max(0, step - tLen);
+						let pp = null;
+						for (let s = from; s <= step; s++) {
+							const w = d.traj[s];
+							if (!w || (w.r === 0 && w.g === 0 && w.b === 0)) {
+								pp = null;
+								continue;
+							}
+							const p = project(w.x, w.y, w.z);
+							if (p && pp) {
+								const age = (s - from) / Math.max(tLen, 1);
+								CTX.beginPath();
+								CTX.moveTo(pp.sx, pp.sy);
+								CTX.lineTo(p.sx, p.sy);
+								CTX.strokeStyle = `rgba(${w.r},${w.g},${w.b},${(age * 0.4).toFixed(2)})`;
+								CTX.lineWidth = Math.max(0.5, age * 2.0);
+								CTX.stroke();
+							}
+							pp = p;
+						}
+					});
+				}
+
+				// ── Future trajectory (dashed)
+				if (O.future && fLen > 0) {
+					CTX.save();
+					CTX.setLineDash([4, 6]);
+					drones.forEach((d) => {
+						const to = Math.min(nS - 1, step + fLen);
+						let pp = null;
+						for (let s = step; s <= to; s++) {
+							const w = d.traj[s];
+							if (!w || (w.r === 0 && w.g === 0 && w.b === 0)) {
+								pp = null;
+								continue;
+							}
+							const p = project(w.x, w.y, w.z);
+							if (p && pp) {
+								const fade = 1 - (s - step) / Math.max(fLen, 1);
+								CTX.beginPath();
+								CTX.moveTo(pp.sx, pp.sy);
+								CTX.lineTo(p.sx, p.sy);
+								CTX.strokeStyle = `rgba(${w.r},${w.g},${w.b},${(fade * 0.28).toFixed(2)})`;
+								CTX.lineWidth = 0.9;
+								CTX.stroke();
+							}
+							pp = p;
+						}
+						const wE = d.traj[Math.min(nS - 1, step + fLen)];
+						if (wE && !(wE.r === 0 && wE.g === 0 && wE.b === 0)) {
+							const pE = project(wE.x, wE.y, wE.z);
+							if (pE) {
+								CTX.beginPath();
+								CTX.arc(pE.sx, pE.sy, Math.max(1.5, dSz * 0.7), 0, Math.PI * 2);
+								CTX.fillStyle = `rgba(${wE.r},${wE.g},${wE.b},0.2)`;
+								CTX.fill();
+							}
+						}
+					});
+					CTX.restore();
+				}
+
+				// ── Ground shadows
+				if (O.shadow) {
+					items.forEach(({ w, p }) => {
+						if (Math.abs(w.z) < 0.3) return;
+						const gp = project(w.x, w.y, 0);
+						if (!gp) return;
+						CTX.save();
+						CTX.setLineDash([2, 4]);
+						CTX.beginPath();
+						CTX.moveTo(p.sx, p.sy);
+						CTX.lineTo(gp.sx, gp.sy);
+						CTX.strokeStyle = `rgba(${w.r},${w.g},${w.b},0.14)`;
+						CTX.lineWidth = 0.8;
+						CTX.stroke();
+						CTX.restore();
+						CTX.beginPath();
+						CTX.arc(gp.sx, gp.sy, 2.5, 0, Math.PI * 2);
+						CTX.fillStyle = `rgba(${w.r},${w.g},${w.b},0.2)`;
+						CTX.fill();
+					});
+				}
+
+				// ── Separation warning circles
+				if (O.warnCirc) {
+					for (let i = 0; i < items.length; i++)
+						for (let j = i + 1; j < items.length; j++) {
+							const a = items[i].w,
+								b = items[j].w;
+							const dist = Math.sqrt(
+								(a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2,
+							);
+							if (dist < wRad) {
+								const pa = items[i].p,
+									pb = items[j].p;
+								const alpha = Math.max(0, 1 - dist / wRad) * 0.75;
+								CTX.beginPath();
+								CTX.moveTo(pa.sx, pa.sy);
+								CTX.lineTo(pb.sx, pb.sy);
+								CTX.strokeStyle = `rgba(255,50,50,${alpha.toFixed(2)})`;
+								CTX.lineWidth = 1.5;
+								CTX.stroke();
+								const r = ((wRad - dist) / wRad) * 24 + 5;
+								CTX.beginPath();
+								CTX.arc(pa.sx, pa.sy, r, 0, Math.PI * 2);
+								CTX.strokeStyle = `rgba(255,80,80,${(alpha * 0.4).toFixed(2)})`;
+								CTX.lineWidth = 1;
+								CTX.stroke();
+							}
+						}
+				}
+
+				// ── Drones (back → front)
+				items.forEach(({ d, di, w, p }) => {
+					const { r, g, b } = w;
+					const isSel = di === sel,
+						isFollow = di === followDrone;
+					// In perspective, sc = pixels/metre at this depth; clamp to reasonable range
+					const psc = cam.persp ? Math.min(Math.max(p.sc, 0.5), 10) : 1;
+					const sz = Math.max(2, dSz * psc);
+
+					if (O.glow) {
+						const gr = CTX.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, gR);
+						gr.addColorStop(0, `rgba(${r},${g},${b},0.7)`);
+						gr.addColorStop(0.3, `rgba(${r},${g},${b},0.2)`);
+						gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+						CTX.beginPath();
+						CTX.arc(p.sx, p.sy, gR, 0, Math.PI * 2);
+						CTX.fillStyle = gr;
+						CTX.fill();
+					}
+					if (isFollow) {
+						CTX.beginPath();
+						CTX.arc(p.sx, p.sy, sz + 9, 0, Math.PI * 2);
+						CTX.strokeStyle = "rgba(255,154,0,.9)";
+						CTX.lineWidth = 2.2;
+						CTX.stroke();
+					}
+					if (isSel && !isFollow) {
+						CTX.beginPath();
+						CTX.arc(p.sx, p.sy, sz + 5, 0, Math.PI * 2);
+						CTX.strokeStyle = "rgba(255,215,50,.85)";
+						CTX.lineWidth = 1.8;
+						CTX.stroke();
+					}
+					CTX.beginPath();
+					CTX.arc(p.sx, p.sy, sz, 0, Math.PI * 2);
+					CTX.fillStyle = `rgb(${r},${g},${b})`;
+					CTX.fill();
+					CTX.strokeStyle = "rgba(255,255,255,.18)";
+					CTX.lineWidth = 0.7;
+					CTX.stroke();
+					CTX.beginPath();
+					CTX.arc(p.sx - sz * 0.28, p.sy - sz * 0.28, sz * 0.3, 0, Math.PI * 2);
+					CTX.fillStyle = "rgba(255,255,255,.3)";
+					CTX.fill();
+					if (O.ids) {
+						CTX.fillStyle = isSel ? "#fcc" : "rgba(220,220,220,.7)";
+						CTX.font = `${Math.max(9, sz + 2)}px system-ui`;
+						CTX.textAlign = "left";
+						CTX.textBaseline = "middle";
+						CTX.fillText(di, p.sx + sz + 3, p.sy);
+					}
+					if (isSel || isFollow) {
+						const sp = getSpeed(di, step);
+						CTX.fillStyle =
+							isFollow ? "rgba(255,154,0,.92)" : "rgba(255,215,50,.92)";
+						CTX.font = "10px system-ui";
+						CTX.textAlign = "left";
+						CTX.textBaseline = "bottom";
+						CTX.fillText(
+							`z ${w.z.toFixed(1)}m  ${sp.toFixed(1)}m/s`,
+							p.sx + sz + 3,
+							p.sy - 1,
+						);
+					}
+				});
+
+				updateStats(items, step);
+				document.getElementById("ov-sub").textContent =
+					cam.persp ?
+						`Az ${cam.az.toFixed(1)}°  El ${cam.el.toFixed(1)}°  D ${cam.dist.toFixed(1)}m`
+					:	`Az ${cam.az.toFixed(1)}°  El ${cam.el.toFixed(1)}°  Zoom ${orthoZoom.toFixed(1)} px/m`;
+				drawGizmo();
+			}
+
+			// ══════════════════════════════════════════
+			//  GRID — much more visible
+			// ══════════════════════════════════════════
+			function drawGrid() {
+				const STEP = +document.getElementById("gstep").value || 10;
+				const CNT = Math.ceil(80 / STEP) + 1;
+
+				for (let i = -CNT; i <= CNT; i++) {
+					const v = i * STEP;
+					const isMajor = i === 0;
+					// Lines running along X direction (parallel to X axis)
+					const a = project(-CNT * STEP, v, 0),
+						b = project(CNT * STEP, v, 0);
+					if (a && b) {
+						CTX.beginPath();
+						CTX.moveTo(a.sx, a.sy);
+						CTX.lineTo(b.sx, b.sy);
+						CTX.strokeStyle =
+							isMajor ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.09)";
+						CTX.lineWidth = isMajor ? 1.2 : 0.7;
+						CTX.stroke();
+					}
+					// Lines running along Y direction
+					const c = project(v, -CNT * STEP, 0),
+						dd = project(v, CNT * STEP, 0);
+					if (c && dd) {
+						CTX.beginPath();
+						CTX.moveTo(c.sx, c.sy);
+						CTX.lineTo(dd.sx, dd.sy);
+						CTX.strokeStyle =
+							isMajor ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.09)";
+						CTX.lineWidth = isMajor ? 1.2 : 0.7;
+						CTX.stroke();
+					}
+				}
+				// Grid ruler labels at edges
+				CTX.fillStyle = "rgba(130,130,130,.5)";
+				CTX.font = "9px system-ui";
+				CTX.textAlign = "center";
+				for (let i = -CNT; i <= CNT; i++) {
+					if (i === 0) continue;
+					const v = i * STEP;
+					const p = project(v, 0, 0);
+					if (p && p.sx > 10 && p.sx < W - 10 && p.sy > 8 && p.sy < H - 8) {
+						CTX.fillText(`${v}m`, p.sx, p.sy - 4);
+					}
+				}
+
+				// World axis arrows (bold, clearly readable)
+				const o = project(0, 0, 0);
+				if (!o) return;
+				const axLen = Math.max(STEP * 0.8, 6);
+				[
+					[axLen, 0, 0, "#e55", "X"],
+					[0, axLen, 0, "#5c5", "Y"],
+					[0, 0, axLen, "#56d", "Z"],
+				].forEach(([x, y, z, col, l]) => {
+					const p = project(x, y, z);
+					if (!p) return;
+					CTX.beginPath();
+					CTX.moveTo(o.sx, o.sy);
+					CTX.lineTo(p.sx, p.sy);
+					CTX.strokeStyle = col;
+					CTX.lineWidth = 2;
+					CTX.stroke();
+					CTX.fillStyle = col;
+					CTX.font = "bold 11px system-ui";
+					CTX.textAlign = "center";
+					CTX.textBaseline = "middle";
+					const lx = p.sx + (p.sx - o.sx) * 0.2,
+						ly = p.sy + (p.sy - o.sy) * 0.2;
+					CTX.fillText(l, lx, ly);
+				});
+			}
+
+			// ══════════════════════════════════════════
+			//  AXIS GIZMO (top-right corner)
+			// ══════════════════════════════════════════
+			function drawGizmo() {
+				const S = 80,
+					CX = 40,
+					CY = 40,
+					R = 30;
+				GX.clearRect(0, 0, S, S);
+				GX.beginPath();
+				GX.arc(CX, CY, R + 4, 0, Math.PI * 2);
+				GX.fillStyle = "rgba(16,16,16,.84)";
+				GX.fill();
+				GX.strokeStyle = "rgba(60,60,60,.6)";
+				GX.lineWidth = 1;
+				GX.stroke();
+
+				const az = cam.az * DR,
+					el = cam.el * DR;
+				const cEl = Math.cos(el),
+					sEl = Math.sin(el),
+					sAz = Math.sin(az),
+					cAz = Math.cos(az);
+
+				// Project axis endpoint onto gizmo 2D plane
+				const p2 = ([wx, wy, wz]) => {
+					// Camera right and up for the gizmo (same math as main projection)
+					const sx = CX + R * (wx * cAz - wy * sAz);
+					const sy = CY + R * (-wx * sEl * sAz - wy * sEl * cAz + wz * cEl);
+					const depth = wx * cEl * sAz + wy * cEl * cAz + wz * sEl;
+					return { sx, sy, depth };
+				};
+
+				const axes = [
+					{ v: [1, 0, 0], p: "#e55", n: "rgba(150,50,50,.45)", l: "X" },
+					{ v: [0, 1, 0], p: "#5c5", n: "rgba(50,150,50,.45)", l: "Y" },
+					{ v: [0, 0, 1], p: "#56d", n: "rgba(50,60,190,.45)", l: "Z" },
+				];
+				const all = [];
+				axes.forEach((a) => {
+					const pos = p2(a.v),
+						neg = p2(a.v.map((x) => -x));
+					const fwd = pos.depth > 0;
+					all.push({
+						sx: pos.sx,
+						sy: pos.sy,
+						col: fwd ? a.p : a.n,
+						w: fwd ? 2.6 : 1.5,
+						l: fwd ? a.l : "",
+						depth: pos.depth,
+					});
+					all.push({
+						sx: neg.sx,
+						sy: neg.sy,
+						col: fwd ? a.n : a.p,
+						w: fwd ? 1.5 : 2.6,
+						l: "",
+						depth: neg.depth,
+					});
+				});
+				all.sort((a, b) => a.depth - b.depth);
+				all.forEach((a) => {
+					GX.beginPath();
+					GX.moveTo(CX, CY);
+					GX.lineTo(a.sx, a.sy);
+					GX.strokeStyle = a.col;
+					GX.lineWidth = a.w;
+					GX.stroke();
+					if (a.l) {
+						GX.fillStyle = a.col;
+						GX.font = "bold 11px system-ui";
+						GX.textAlign = "center";
+						GX.textBaseline = "middle";
+						GX.fillText(
+							a.l,
+							a.sx + (a.sx - CX) * 0.22,
+							a.sy + (a.sy - CY) * 0.22,
+						);
+					}
+				});
+			}
+
+			// ══════════════════════════════════════════
+			//  STATS
+			// ══════════════════════════════════════════
+			function updateStats(items, step) {
+				document.getElementById("stA").textContent =
+					`${items.length}/${drones.length}`;
+				document.getElementById("stF").textContent = step;
+				const wRad = +document.getElementById("wrad").value;
+				let minSep = 999,
+					colls = 0;
+				for (let i = 0; i < items.length; i++)
+					for (let j = i + 1; j < items.length; j++) {
+						const a = items[i].w,
+							b = items[j].w;
+						const d = Math.sqrt(
+							(a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2,
+						);
+						if (d < minSep) minSep = d;
+						if (d < wRad) colls++;
+					}
+				const se = document.getElementById("stS");
+				if (items.length >= 2) {
+					se.textContent = minSep.toFixed(2) + "m";
+					se.className =
+						"sv" +
+						(minSep < 2 ? " bad"
+						: minSep < 4 ? " w"
+						: " ok");
+					document.getElementById("hSep").textContent = minSep.toFixed(2) + "m";
+				} else se.textContent = "—";
+				document.getElementById("stC").textContent = colls;
+				document.getElementById("stC").className =
+					"sv" + (colls > 0 ? " bad" : " ok");
+				const w0 = drones[0]?.traj[step];
+				const t = w0?.t || 0;
+				document.getElementById("tC").textContent = t.toFixed(2);
+				document.getElementById("tF").textContent = step;
+				document.getElementById("sc").value =
+					(step / Math.max(nS - 1, 1)) * 1000;
+				if (sel >= 0 && drones[sel]) {
+					const ws = drones[sel].traj[step];
+					if (ws) {
+						const sp = getSpeed(sel, step);
+						document.getElementById("sel-info").innerHTML =
+							`Drone <b style="color:#bbb">${drones[sel].id}</b>` +
+							(followDrone === sel ?
+								' <span style="color:#ff9a00">● FOLLOW</span>'
+							:	"") +
+							`<br>` +
+							`x&nbsp;<b style="color:#9af">${ws.x.toFixed(1)}</b>&nbsp;&nbsp;` +
+							`y&nbsp;<b style="color:#9af">${ws.y.toFixed(1)}</b>&nbsp;&nbsp;` +
+							`z&nbsp;<b style="color:#9af">${ws.z.toFixed(1)}</b>&nbsp;m<br>` +
+							`Speed:&nbsp;<b style="color:#5c5">${sp.toFixed(2)}&nbsp;m/s</b>`;
+					}
+				} else
+					document.getElementById("sel-info").textContent = "No drone selected";
+			}
+
+			// ══════════════════════════════════════════
+			//  MOUSE — orbit/pan/zoom
+			// ══════════════════════════════════════════
+			const VP = document.getElementById("vp");
+			let ms = {
+				btn: -1,
+				sx: 0,
+				sy: 0,
+				sAz: 0,
+				sEl: 0,
+				sPx: 0,
+				sPy: 0,
+				sPz: 0,
+				moved: false,
+			};
+
+			VP.addEventListener("mousedown", (e) => {
+				ms.btn = e.button;
+				ms.sx = e.clientX;
+				ms.sy = e.clientY;
+				ms.sAz = cam.az;
+				ms.sEl = cam.el;
+				ms.sPx = cam.px;
+				ms.sPy = cam.py;
+				ms.sPz = cam.pz;
+				ms.moved = false;
+				if (e.button === 1) e.preventDefault();
+				VP.focus();
+			});
+
+			window.addEventListener("mousemove", (e) => {
+				if (ms.btn < 0) return;
+				const totalDx = e.clientX - ms.sx,
+					totalDy = e.clientY - ms.sy;
+				if (Math.abs(totalDx) > 2 || Math.abs(totalDy) > 2) ms.moved = true;
+
+				const isMMB = ms.btn === 1 || e.buttons & 4;
+				const isPan = (isMMB && e.shiftKey) || ms.btn === 2;
+				const isOrbit = (isMMB && !e.shiftKey) || (ms.btn === 0 && e.altKey);
+
+				if (isOrbit && !isPan) {
+					cam.az = (ms.sAz + totalDx * 0.45 + 3600) % 360;
+					cam.el = Math.max(-89, Math.min(89, ms.sEl - totalDy * 0.3));
+					cam._az = cam.az;
+					cam._el = cam.el;
+					cam.name = "User";
+					stopFollow();
+					updLabel();
+					invalidateView();
+					redraw();
+				} else if (isPan) {
+					// Pan: translate pivot in camera right+up plane
+					// Use camera's current orientation to determine pan directions
+					const az = cam.az * DR,
+						el = cam.el * DR;
+					const cEl = Math.cos(el),
+						sEl = Math.sin(el),
+						sAz = Math.sin(az),
+						cAz = Math.cos(az);
+					// Camera right vector in world space
+					const rx = cAz,
+						ry = -sAz,
+						rz = 0;
+					// Camera up vector in world space (perpendicular to both right and forward)
+					const ux = -sEl * sAz,
+						uy = -sEl * cAz,
+						uz = cEl;
+					// Scale: in persp, pan speed proportional to dist; in ortho, use zoom
+					const ps =
+						cam.persp ?
+							cam.dist / (Math.max(H, 1) * 0.9)
+						:	1 / Math.max(orthoZoom, 0.01);
+					// FIX: apply totalDx/totalDy to start position (stable, no drift)
+					cam.px = ms.sPx - (totalDx * rx - totalDy * ux) * ps;
+					cam.py = ms.sPy - (totalDx * ry - totalDy * uy) * ps;
+					cam.pz = ms.sPz - totalDy * uz * ps;
+					cam._px = cam.px;
+					cam._py = cam.py;
+					cam._pz = cam.pz;
+					cam.name = "User";
+					updLabel();
+					invalidateView();
+					redraw();
+				}
+			});
+
+			window.addEventListener("mouseup", () => {
+				ms.btn = -1;
+			});
+			VP.addEventListener("contextmenu", (e) => e.preventDefault());
+
+			VP.addEventListener(
+				"wheel",
+				(e) => {
+					e.preventDefault();
+					const factor = e.deltaY > 0 ? 1.12 : 0.89;
+					if (cam.persp) {
+						cam.dist = Math.max(0.5, Math.min(2000, cam.dist * factor));
+						cam._dist = cam.dist;
+					} else {
+						orthoZoom = Math.max(0.2, Math.min(500, orthoZoom / factor));
+					}
+					invalidateView();
+					redraw();
+				},
+				{ passive: false },
+			);
+
+			// Click to select (not during drag)
+			VP.addEventListener("click", (e) => {
+				if (ms.moved) return;
+				const s = Math.min(curS, nS - 1),
+					THR = 16 * 16;
+				let best = -1,
+					bestD = THR;
+				drones.forEach((d, di) => {
+					const w = d.traj[s];
+					if (!w || (w.r === 0 && w.g === 0 && w.b === 0)) return;
+					const p = project(w.x, w.y, w.z);
+					if (!p) return;
+					const dd = (p.sx - e.offsetX) ** 2 + (p.sy - e.offsetY) ** 2;
+					if (dd < bestD) {
+						bestD = dd;
+						best = di;
+					}
+				});
+				if (best >= 0) {
+					sel = best;
+					buildFleet();
+					redraw();
+				} else {
+					sel = -1;
+					buildFleet();
+					redraw();
+				}
+			});
+
+			// ══════════════════════════════════════════
+			//  KEYBOARD
+			// ══════════════════════════════════════════
+			document.addEventListener("keydown", (e) => {
+				if (["INPUT", "SELECT"].includes(e.target.tagName)) return;
+				const ctrl = e.ctrlKey || e.metaKey;
+				switch (e.code) {
+					case "Numpad1":
+						e.preventDefault();
+						sv(ctrl ? "back" : "front");
+						break;
+					case "Numpad3":
+						e.preventDefault();
+						sv(ctrl ? "left" : "right");
+						break;
+					case "Numpad7":
+						e.preventDefault();
+						sv(ctrl ? "bottom" : "top");
+						break;
+					case "Numpad9":
+						e.preventDefault();
+						sv("back");
+						break;
+					case "Numpad5":
+						e.preventDefault();
+						togPersp();
+						break;
+					case "Numpad0":
+						e.preventDefault();
+						focAll();
+						break;
+					case "NumpadDecimal":
+					case "Period":
+						e.preventDefault();
+						focAll();
+						break;
+					case "Numpad4":
+						e.preventDefault();
+						orb(-15, 0);
+						break;
+					case "Numpad6":
+						e.preventDefault();
+						orb(15, 0);
+						break;
+					case "Numpad8":
+						e.preventDefault();
+						orb(0, 15);
+						break;
+					case "Numpad2":
+						e.preventDefault();
+						orb(0, -15);
+						break;
+					case "NumpadAdd":
+					case "Equal":
+						e.preventDefault();
+						zm(0.87);
+						break;
+					case "NumpadSubtract":
+					case "Minus":
+						e.preventDefault();
+						zm(1.15);
+						break;
+					case "Space":
+						e.preventDefault();
+						togPlay();
+						break;
+					case "ArrowRight":
+						e.preventDefault();
+						seek(curS + (e.shiftKey ? 10 : 1));
+						break;
+					case "ArrowLeft":
+						e.preventDefault();
+						seek(curS - (e.shiftKey ? 10 : 1));
+						break;
+					case "Home":
+						e.preventDefault();
+						seek(0);
+						break;
+					case "End":
+						e.preventDefault();
+						seek(nS - 1);
+						break;
+					case "KeyF":
+						e.preventDefault();
+						focAll();
+						break;
+					case "KeyL":
+						e.preventDefault();
+						togLoop();
+						break;
+					case "Escape":
+						stopFollow();
+						sel = -1;
+						buildFleet();
+						invalidateView();
+						redraw();
+						break;
+				}
+			});
+
+			// ══════════════════════════════════════════
+			//  PLAYBACK (float accumulator — all speeds work)
+			// ══════════════════════════════════════════
+			function togPlay() {
+				playing = !playing;
+				const b = document.getElementById("pl");
+				b.textContent = playing ? "⏸" : "▶";
+				b.classList.toggle("on", playing);
+				if (playing) {
+					lt = performance.now();
+					curSf = curS;
+					rafStep();
+				} else if (rafId) {
+					cancelAnimationFrame(rafId);
+					rafId = null;
+				}
+			}
+			function rafStep() {
+				rafId = requestAnimationFrame((now) => {
+					if (!playing) return;
+					curSf += ((now - lt) / 1000) * fps * spd;
+					lt = now;
+					if (curSf >= nS) {
+						if (looping) curSf %= nS;
+						else {
+							curSf = nS - 1;
+							curS = nS - 1;
+							togPlay();
+							redraw();
+							return;
+						}
+					}
+					curS = Math.floor(curSf);
+					redraw();
+					rafStep();
+				});
+			}
+			function seek(n) {
+				curS = Math.max(0, Math.min(nS - 1, n));
+				curSf = curS;
+				redraw();
+			}
+			function onSc(v) {
+				curS = Math.round((v / 1000) * (nS - 1));
+				curSf = curS;
+				redraw();
+			}
+			function togLoop() {
+				looping = !looping;
+				document.getElementById("lp").classList.toggle("on", looping);
+			}
+			function setSp(s, el) {
+				spd = s;
+				["sp025", "sp05", "sp1", "sp2", "sp5"].forEach((id) =>
+					document.getElementById(id).classList.remove("on"),
+				);
+				el.classList.add("on");
+			}
+
+			// ══════════════════════════════════════════
+			//  FLEET LIST  — click=select, dblclick=follow
+			//  FIX: clicking ANY drone stops follow mode first
+			// ══════════════════════════════════════════
+			function buildFleet() {
+				const el = document.getElementById("flist");
+				el.innerHTML = "";
+				const s = Math.min(curS, nS - 1);
+				document.getElementById("fcount").textContent = drones.length;
+				drones.slice(0, 120).forEach((d, di) => {
+					const w = d.traj[Math.min(s, d.traj.length - 1)];
+					const r = w?.r || 0,
+						g = w?.g || 0,
+						b = w?.b || 0;
+					const off = !w || (r === 0 && g === 0 && b === 0);
+					const isFollow = di === followDrone,
+						isSel = di === sel;
+					const sp = !off ? getSpeed(di, s) : 0;
+					const item = document.createElement("div");
+					item.className =
+						"fi" + (isSel ? " sel" : "") + (isFollow ? " follow" : "");
+					item.innerHTML =
+						`<div class="fd" style="background:${off ? "#2a2a2a" : `rgb(${r},${g},${b})`};border:1px solid rgba(255,255,255,.1)"></div>` +
+						`<span class="fn" style="color:${off ? "#3a3a3a" : "#aaa"}">${d.id}</span>` +
+						`<span class="fz">${w && !off ? w.z.toFixed(1) + "m" : ""}</span>` +
+						`<span class="fspd">${!off && sp > 0.05 ? sp.toFixed(1) : ""}${!off && sp > 0.05 ? " m/s" : ""}</span>` +
+						(isFollow ?
+							`<span style="color:#ff9a00;font-size:9px;margin-left:3px">●</span>`
+						:	"");
+
+					item.addEventListener("click", () => {
+						// FIX: ALWAYS stop follow when clicking any fleet item
+						if (followDrone >= 0) stopFollow();
+
+						if (dblTimer && dblTimer.di === di) {
+							clearTimeout(dblTimer.t);
+							dblTimer = null;
+							startFollow(di);
+						} else {
+							dblTimer = {
+								di,
+								t: setTimeout(() => {
+									dblTimer = null;
+									// single click: just select, no camera movement
+									sel = sel === di ? -1 : di;
+									buildFleet();
+									redraw();
+								}, 280),
+							};
+						}
+					});
+					el.appendChild(item);
+				});
+				if (drones.length > 120) {
+					const r = document.createElement("div");
+					r.style.cssText = "font-size:10px;color:#333;padding:3px 5px";
+					r.textContent = `+ ${drones.length - 120} more`;
+					el.appendChild(r);
+				}
+			}
+
+			// ══════════════════════════════════════════
+			//  SCREENSHOT
+			// ══════════════════════════════════════════
+			function screenshot() {
+				redraw();
+				const a = document.createElement("a");
+				a.download = `droneshow_fr${curS}.png`;
+				a.href = CV.toDataURL();
+				a.click();
+			}
+
+			// ══════════════════════════════════════════
+			//  FILE LOADING
+			// ══════════════════════════════════════════
+			document.getElementById("fi").addEventListener("change", (e) => {
+				if (e.target.files[0]) loadF(e.target.files[0]);
+			});
+			const DR2 = document.getElementById("drop");
+			DR2.addEventListener("dragover", (e) => {
+				e.preventDefault();
+				DR2.classList.add("drag");
+			});
+			DR2.addEventListener("dragleave", () => DR2.classList.remove("drag"));
+			DR2.addEventListener("drop", (e) => {
+				e.preventDefault();
+				DR2.classList.remove("drag");
+				if (e.dataTransfer.files[0]) loadF(e.dataTransfer.files[0]);
+			});
+			DR2.addEventListener("click", () =>
+				document.getElementById("fi").click(),
+			);
+			window.addEventListener("dragover", (e) => e.preventDefault());
+			window.addEventListener("drop", (e) => {
+				e.preventDefault();
+				const f = e.dataTransfer.files[0];
+				if (f) loadF(f);
+			});
+
+			function loadF(f) {
+				const r = new FileReader();
+				r.onload = (e) => {
+					try {
+						if (f.name.endsWith(".json")) parseJSON(e.target.result);
+						else parseCSV(e.target.result);
+						DR2.style.display = "none";
+					} catch (err) {
+						alert("Load error:\n" + err.message);
+					}
+				};
+				r.readAsText(f);
+			}
+			function parseCSV(txt) {
+				const lines = txt.trim().split("\n"),
+					hdr = lines[0].split(",").map((h) => h.trim()),
+					byId = {};
+				for (let i = 1; i < lines.length; i++) {
+					const v = lines[i].split(",");
+					if (v.length < 4) continue;
+					const row = {};
+					hdr.forEach((h, k) => (row[h] = (v[k] || "").trim()));
+					const d = +row.drone_id;
+					if (isNaN(d)) continue;
+					if (!byId[d]) byId[d] = [];
+					byId[d].push({
+						t: +row.t,
+						x: +row.x,
+						y: +row.y,
+						z: +row.z,
+						r: +row.r,
+						g: +row.g,
+						b: +row.b,
+					});
+				}
+				const ids = Object.keys(byId)
+					.map(Number)
+					.sort((a, b) => a - b);
+				drones = ids.map((id) => ({
+					id,
+					traj: byId[id].sort((a, b) => a.t - b.t),
+				}));
+				onLoad();
+			}
+			function parseJSON(txt) {
+				const sh = JSON.parse(txt);
+				drones = sh.drones.map((d) => ({
+					id: d.id,
+					traj: d.waypoints.map((w) => ({
+						t: w.t,
+						x: w.x,
+						y: w.y,
+						z: w.z,
+						r: w.color[0],
+						g: w.color[1],
+						b: w.color[2],
+					})),
+				}));
+				onLoad();
+			}
+			function onLoad() {
+				nS = drones[0]?.traj.length || 0;
+				tMax = drones[0]?.traj[nS - 1]?.t || 0;
+				fps =
+					nS > 2 && drones[0]?.traj[1] ?
+						Math.round(
+							1 / Math.max(drones[0].traj[1].t - drones[0].traj[0].t, 0.01),
+						)
+					:	10;
+				curS = 0;
+				curSf = 0;
+				sel = -1;
+				followDrone = -1;
+				document.getElementById("hN").textContent = drones.length;
+				document.getElementById("hD").textContent = tMax.toFixed(1) + "s";
+				document.getElementById("tE").textContent = tMax.toFixed(1);
+				document.getElementById("show-info").innerHTML =
+					`Drones: <b style="color:#aaa">${drones.length}</b><br>` +
+					`Duration: <b style="color:#aaa">${tMax.toFixed(1)}s</b><br>` +
+					`Steps: <b style="color:#aaa">${nS}</b><br>` +
+					`Rate: <b style="color:#aaa">${fps} Hz</b>`;
+				buildFleet();
+				detectSceneTimes();
+				buildTimelineMarkers();
+				cam.persp = true;
+				document.getElementById("b-persp").textContent = "PERSP";
+				document.getElementById("b-persp").classList.add("on");
+				focAll();
+			}
+
+			function detectSceneTimes() {
+				sceneTimes = [];
+				if (!drones.length || nS < 2) return;
+				const d = drones[0];
+				for (let s = 1; s < d.traj.length; s++) {
+					const a = d.traj[s - 1],
+						b = d.traj[s];
+					const dt = b.t - a.t;
+					if (dt < 0.01) continue;
+					const spd = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) / dt;
+					if (
+						spd > 3 &&
+						(sceneTimes.length === 0 ||
+							b.t - sceneTimes[sceneTimes.length - 1] > 3)
+					)
+						sceneTimes.push(b.t);
+				}
+			}
+			function buildTimelineMarkers() {
+				const el = document.getElementById("tl-marks");
+				el.innerHTML = "";
+				if (!tMax) return;
+				sceneTimes.forEach((t) => {
+					const pct = (t / tMax) * 100;
+					const mk = document.createElement("div");
+					mk.className = "mk";
+					mk.style.left = pct + "%";
+					mk.title = `Scene ~${t.toFixed(1)}s`;
+					mk.onclick = () => {
+						const s = Math.round((t / tMax) * (nS - 1));
+						seek(s);
+					};
+					el.appendChild(mk);
+				});
+			}
+
+			// ══════════════════════════════════════════
+			//  BACKGROUND PRESETS
+			// ══════════════════════════════════════════
+			const BG = {
+				night: ["#161624", "#090910"],
+				dark: ["#101010", "#060606"],
+				dusk: ["#1c1030", "#0d081c"],
+				studio: ["#262626", "#161616"],
+				day: ["#4a6fa5", "#87a9c8"],
+			};
+			function applyBgPreset() {
+				const p = BG[document.getElementById("bgp").value];
+				if (!p) return;
+				document.getElementById("bg0").value = p[0];
+				document.getElementById("bg1").value = p[1];
+				redraw();
+			}
+
+			// ══════════════════════════════════════════
+			//  UI HELPERS
+			// ══════════════════════════════════════════
+			function togO(k, el) {
+				O[k] = !O[k];
+				el.classList.toggle("on", O[k]);
+				redraw();
+			}
+			function tSec(h) {
+				h.classList.toggle("c");
+				h.nextElementSibling.classList.toggle("h");
+			}
+			function rv(el, id, sfx = "") {
+				document.getElementById(id).textContent = el.value + (sfx || "");
+			}
+
+			// ══════════════════════════════════════════
+			//  LIVE AUTO-RELOAD (watch mode)
+			// ══════════════════════════════════════════
+			let lastMt = 0;
+			setInterval(() => {
+				fetch("/updated")
+					.then((r) => r.json())
+					.then((d) => {
+						if (d.mtime && d.mtime > lastMt && lastMt > 0) {
+							lastMt = d.mtime;
+							fetch("/preview.csv")
+								.then((r) => r.text())
+								.then((t) => {
+									parseCSV(t);
+									console.log("[live] reloaded");
+								});
+						}
+						if (!lastMt) lastMt = d.mtime || 0;
+					})
+					.catch(() => {});
+			}, 2000);
+
+			// ══════════════════════════════════════════
+			//  INIT
+			// ══════════════════════════════════════════
+			VP.focus();
+			looping = true;
+			document.getElementById("lp").classList.add("on");
+			new ResizeObserver(() => {
+				invalidateView();
+				redraw();
+			}).observe(CV);
+			updLabel();
+			redraw();
+		</script>
+	</body>
 </html>
