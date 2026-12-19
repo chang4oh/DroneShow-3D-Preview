@@ -722,8 +722,8 @@
 								<input
 									type="range"
 									id="dsz"
-									min="1"
-									max="20"
+									min="2"
+									max="15"
 									value="5"
 									oninput="
 										rv(this, 'vdsz');
@@ -1548,12 +1548,13 @@
 					cz = (box.sz + box.ez) * 0.5;
 				const r = Math.max(
 					Math.max(box.ex - box.sx, box.ey - box.sy, box.ez - box.sz) * 0.5,
-					5,
+					0.6,
 				);
 				if (cam.persp) {
 					const fov =
 						(parseFloat(document.getElementById("fov").value) || 55) * DR;
-					const dist = (r / Math.sin(fov * 0.5)) * 1.4;
+					// Frame small indoor swarms without the old fixed 5 m minimum.
+					const dist = Math.max(1.5, (r / Math.sin(fov * 0.5)) * 1.8);
 					cam.name = "User";
 					camTo({ px: cx, py: cy, pz: cz, dist });
 					updLabel();
@@ -1777,16 +1778,18 @@
 					const isSel = di === sel,
 						isFollow = di === followDrone;
 					// In perspective, sc = pixels/metre at this depth; clamp to reasonable range
-					const psc = cam.persp ? Math.min(Math.max(p.sc, 0.5), 10) : 1;
-					const sz = Math.max(2, dSz * psc);
+					// dSz is the marker radius in centimetres (5 = 5 cm).
+					// Project its WORLD size in both camera modes, not a screen pixel size.
+					const sz = Math.max(1.2, Math.min(20, (dSz / 100) * p.sc));
 
 					if (O.glow) {
-						const gr = CTX.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, gR);
+						const glowRadius = Math.max(3, Math.min(65, sz * (gR / 5)));
+						const gr = CTX.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, glowRadius);
 						gr.addColorStop(0, `rgba(${r},${g},${b},0.7)`);
 						gr.addColorStop(0.3, `rgba(${r},${g},${b},0.2)`);
 						gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
 						CTX.beginPath();
-						CTX.arc(p.sx, p.sy, gR, 0, Math.PI * 2);
+						CTX.arc(p.sx, p.sy, glowRadius, 0, Math.PI * 2);
 						CTX.fillStyle = gr;
 						CTX.fill();
 					}
@@ -2155,7 +2158,8 @@
 				"wheel",
 				(e) => {
 					e.preventDefault();
-					const factor = e.deltaY > 0 ? 1.12 : 0.89;
+					// Exponential scaling works for both trackpads and mouse wheels.
+					const factor = Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * 0.0015);
 					if (cam.persp) {
 						cam.dist = Math.max(0.5, Math.min(2000, cam.dist * factor));
 						cam._dist = cam.dist;
