@@ -6,13 +6,13 @@ A browser-based 3D viewer for drone-show trajectories. Load a CSV or JSON file t
 
 | File | Description |
 | --- | --- |
-| `index (2).html` | Standalone HTML viewer. |
+| `index.html` | Standalone HTML viewer. |
 | `sample_drone_show.csv` | Example trajectory for nine drones over 12 seconds. |
 
 ## Quick Start
 
-1. Download `index (2).html` and `sample_drone_show.csv` into the same folder.
-2. Open `index (2).html` in a modern browser.
+1. Download `index.html` and `sample_drone_show.csv` into the same folder.
+2. Open `index.html` in a modern browser.
 3. Click **Open** (or drag and drop the CSV onto the page).
 4. Select `sample_drone_show.csv`, then press **Play** (`Space`).
 5. Use the **Front**, **Top**, and **Right** camera presets to inspect the formation.
